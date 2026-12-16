@@ -1,0 +1,5 @@
+language js
+
+`unknown` as $type where {
+  register_diagnostic(span=$type, message="Do not use unknown; describe the value with a concrete type or a zod schema.")
+}

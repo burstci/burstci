@@ -1,0 +1,30 @@
+# @burstci/jest
+
+English | [日本語](README.ja.md)
+
+A Jest config wrapper that runs only the tests affected by your change. See the [burstci README](../../README.md) for how it works.
+
+## Install
+
+```sh
+npm install --save-dev @burstci/jest
+```
+
+Jest 27 to 30 and Node 22.12 or later are supported.
+
+## Setup
+
+```js
+// jest.config.js
+module.exports = require("@burstci/jest")({
+  // your config
+});
+```
+
+A function that returns your config also works: `require("@burstci/jest")(async () => ({ ... }))`.
+Keep running `jest` as before.
+On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept.
+
+## Known limitations
+
+- Passing `--reporters` on the CLI removes the burstci reporter, so the record cannot be saved (selection still works).

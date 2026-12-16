@@ -1,0 +1,51 @@
+# @burstci/playwright
+
+[English](README.md) | 日本語
+
+Playwright の設定を包んで、変更に関係するテストファイルだけを流します。しくみは [burstci の README](../../README.ja.md) にあります。
+
+## インストール
+
+```sh
+npm install --save-dev @burstci/playwright
+```
+
+Playwright 1.40〜1.65、Node 22.12 以降に対応しています。
+対象は Chromium と、`webServer` で起こす Node のサーバーです。
+
+## 設定
+
+```js
+// playwright.config.js
+const { defineConfig } = require("@playwright/test");
+const burstci = require("@burstci/playwright");
+
+module.exports = burstci(
+  defineConfig({
+    // 今の設定
+  }),
+);
+```
+
+`playwright test` はいつも通りのままです。
+GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足します。
+
+## 何を記録するか
+
+| 読んだ所                                   | 記録のしかた                                                                                                          |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| ワーカー (テストファイル・helper・fixture) | core の記録フック。テストの始まりに今のテストファイルを教えます                                                       |
+| ブラウザ (画面の script)                   | CDP の `Debugger.scriptParsed` で script と sourcemap を取り、sourcemap の `sources` を全部そのテストの依存にします   |
+| `webServer` (サーバー)                     | core の記録フック。サーバーは全テストで共有なので、読んだ物は全テストに付けます                                       |
+| 準備の project (`dependencies`)            | 準備のテストの依存を、頼る側の project のテスト全部にも付けます                                                       |
+| 誰も読まなかった追跡中のファイル           | build だけが読む物 (スタイル・build の設定など) は、変われば全部流します (Markdown・docs・他の道具のテストは除きます) |
+
+選ぶ時は、飛ばすテストファイルを project ごとの `grepInvert` に足します (準備の project は絞りません)。
+1 本も選ばれなかった時の「No tests found」の失敗は通します。
+
+## 弱いところ
+
+- CLI で `--reporter` を渡すと設定の reporter ごと置き換わり、記録を残せません (選ぶのは効きます)。
+- ブラウザの script には sourcemap が要ります。無いと元のファイルが分からず、警告を出します。
+- 読み込んだ画面の script は全部依存にするので、全部を 1 つに束ねる build では、画面の変更でほぼ全部のテストが選ばれます。
+- サーバーの記録はテストごとに分けないので、サーバーの変更は全部流します。
