@@ -1,0 +1,39 @@
+import path from "node:path";
+import { constructible, finishRecording, guarded, recordedMessage } from "@burstci/core";
+import { z } from "zod";
+import { jestEnvironment, jestStateSchema } from "./shared-state";
+
+const testResultSchema = z.object({
+  testFilePath: z.string(),
+  numFailingTests: z.number(),
+  testExecError: z.looseObject({ message: z.string().optional() }).optional(),
+  perfStats: z.object({ start: z.number(), end: z.number() }),
+});
+
+const aggregatedResultSchema = z.object({ testResults: z.array(testResultSchema) });
+
+const saveRecord = ({ results }: { results: object }) => {
+  const state = jestStateSchema.parse(JSON.parse(jestEnvironment.read().values.BURSTCI_JEST_STATE));
+  const { testResults } = aggregatedResultSchema.parse(results);
+  const relative = (filePath: string) => path.relative(state.root, filePath);
+  const { filePath, testCount } = finishRecording({
+    root: state.root,
+    project: state.project,
+    recordingDirectory: state.recordingDirectory,
+    failedTests: testResults
+      .filter((result) => result.numFailingTests > 0 || result.testExecError)
+      .map((result) => relative(result.testFilePath)),
+    durationsMs: Object.fromEntries(
+      testResults.map((result) => [
+        relative(result.testFilePath),
+        result.perfStats.end - result.perfStats.start,
+      ]),
+    ),
+  });
+  process.stdout.write(recordedMessage({ root: state.root, filePath, testCount }).message);
+};
+
+const onRunComplete = (_contexts: Set<object>, results: object) =>
+  guarded({ label: "saving the record", run: () => saveRecord({ results }), fallback: undefined });
+
+export = constructible({ create: () => ({ onRunComplete }) });

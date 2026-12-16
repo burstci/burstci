@@ -1,0 +1,36 @@
+import { defineEnvironment } from "@burstci/core";
+import { z } from "zod";
+
+export const jestEnvironment = defineEnvironment({
+  shape: {
+    BURSTCI_JEST_STATE: z.string().default(""),
+    BURSTCI_RECORDER_PATH: z.string().optional(),
+    BURSTCI_RECORDING_DIRECTORY: z.string().optional(),
+  },
+});
+
+export const jestRecordingEnvironment = defineEnvironment({
+  shape: {
+    BURSTCI_RECORDER_PATH: z.string(),
+    BURSTCI_RECORDING_DIRECTORY: z.string(),
+    NODE_OPTIONS: z.string().default(""),
+  },
+});
+
+export const jestConfigSchema = z.looseObject({
+  rootDir: z.string().optional(),
+  testPathIgnorePatterns: z.array(z.string()).optional(),
+  testEnvironment: z.string().optional(),
+  testEnvironmentOptions: z.record(z.string(), z.json()).optional(),
+  reporters: z.array(z.json()).optional(),
+});
+
+export type JestConfig = z.infer<typeof jestConfigSchema>;
+
+export const jestStateSchema = z.object({
+  root: z.string(),
+  project: z.string(),
+  shouldRecord: z.boolean(),
+  recordingDirectory: z.string(),
+  config: jestConfigSchema,
+});

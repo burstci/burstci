@@ -1,0 +1,33 @@
+{
+  "name": "@burstci/playwright",
+  "version": "0.0.0",
+  "description": "Playwright integration: wrap playwright.config with burstci(...) to run only the tests related to your changes",
+  "type": "commonjs",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./reporter": "./dist/reporter.js",
+    "./worker-hook": "./dist/worker-hook.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@burstci/core": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "@playwright/test": ">=1.40"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "playwright-core": "1.65.2"
+  }
+}

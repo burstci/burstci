@@ -1,0 +1,15 @@
+name: Setup
+description: "Setup Node and pnpm and install dependencies"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup mise
+      uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      with:
+        install: true
+        cache: true
+
+    - name: Install dependencies
+      run: pnpm install --frozen-lockfile
+      shell: bash

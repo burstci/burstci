@@ -1,0 +1,29 @@
+{
+  "name": "@burstci/jest",
+  "version": "0.0.0",
+  "description": "Jest integration: wrap jest.config in one line to run only the tests related to your changes",
+  "type": "commonjs",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./environment": "./dist/environment.js",
+    "./reporter": "./dist/reporter.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@burstci/core": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "jest": ">=27"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

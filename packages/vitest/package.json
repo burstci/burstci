@@ -1,0 +1,27 @@
+{
+  "name": "@burstci/vitest",
+  "version": "0.0.0",
+  "description": "Vitest plugin that runs only the tests related to your changes (one line in the config)",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js",
+    "./worker-hook": "./dist/worker-hook.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@burstci/core": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "vitest": ">=3.1.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

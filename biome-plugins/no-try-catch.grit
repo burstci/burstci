@@ -1,0 +1,10 @@
+language js
+
+or {
+  JsTryStatement(),
+  JsTryFinallyStatement()
+} as $statement where {
+  $filename <: not r".*packages/core/src/failure\.ts$",
+  $filename <: not r".*packages/bun/src/failure\.ts$",
+  register_diagnostic(span=$statement, message="Do not use try/catch; use attempt or guarded from packages/core/src/failure.ts so failures are reported.")
+}
