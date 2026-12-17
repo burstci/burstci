@@ -70,3 +70,16 @@ export const normalizeDependency = ({
     ? DROPPED
     : kept({ dependency: { kind: keptKind, value: relativePath } });
 };
+
+export const createDependencyNormalizer = ({ root }: { root: string }) => {
+  const results = new Map<string, NormalizedResult>();
+  const normalize = ({ entry }: { entry: DependencyEntry }): NormalizedResult => {
+    const key = `${entry.kind}\0${entry.filePath}`;
+    const cached = results.get(key);
+    if (cached) return cached;
+    const result = normalizeDependency({ entry, root });
+    results.set(key, result);
+    return result;
+  };
+  return { normalize };
+};

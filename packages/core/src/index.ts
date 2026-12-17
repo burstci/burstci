@@ -18,7 +18,12 @@ export {
 export { headCommitSha, snapshotTree } from "./git";
 export { parseJson } from "./parse-json";
 export { createPlan, type Plan, planSchema } from "./plan";
-export { type TestDependencies, UNRECORDED_SUBPROCESS } from "./record";
+export {
+  type RecordData,
+  recordSchema,
+  type TestDependencies,
+  UNRECORDED_SUBPROCESS,
+} from "./record";
 export { type PathValue, pathValueSchema, recordingEntry } from "./recorder/entry-path";
 export { type MethodName, wrapMethod } from "./recorder/wrap-function";
 export {
@@ -27,7 +32,10 @@ export {
   importRecorderHere,
   recordedMessage,
   recorderPath,
+  recordingBase,
   recordingEnvironment,
+  saveRecording,
 } from "./recording/index";
+export { reportMissCheck } from "./recording/miss-check";
 export { reportPlan } from "./report";
-export { storeDirectory } from "./store/index";
+export { loadLatestRecord, storeDirectory } from "./store/index";

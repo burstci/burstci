@@ -1,10 +1,18 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { finishRecording, type Plan, recordedMessage, UNRECORDED_SUBPROCESS } from "@burstci/core";
+import {
+  type FunctionMap,
+  type Plan,
+  recordedMessage,
+  reportMissCheck,
+  saveRecording,
+  UNRECORDED_SUBPROCESS,
+} from "@burstci/core";
 import { z } from "zod";
 import { watchFileReads } from "./file-reads";
 import { createFunctionCalls } from "./function-calls";
+import { sharedRecordingBase } from "./recording-base";
 
 const shortHash = ({ text, length }: { text: string; length: number }): { hash: string } => ({
   hash: createHash("sha1").update(text).digest("hex").slice(0, length),
@@ -17,14 +25,32 @@ const failedTestsSchema = z.custom<Set<string>>((value) => value instanceof Set)
 const failedTestFiles = (): Set<string> =>
   failedTestsSchema.safeParse(Reflect.get(globalThis, FAILED_TESTS_KEY)).data ?? new Set();
 
-export const createBunRecording = ({ plan, directory }: { plan: Plan; directory: string }) => {
+export const createBunRecording = ({
+  plan,
+  directory,
+  runDirectory,
+  separately,
+  instrumentSource,
+}: {
+  plan: Plan;
+  directory: string;
+  runDirectory: string;
+  separately: boolean;
+  instrumentSource: (input: { file: string; source: string }) => {
+    code: string;
+    functionMap: FunctionMap;
+  };
+}) => {
   fs.mkdirSync(directory, { recursive: true });
   const importEdges = new Map<string, string[]>();
   const tests = new Set<string>();
   const current = { test: "", loading: false };
   const loadedByTest = new Map<string, Set<string>>();
   const instrumentedFiles = new Set<string>();
-  const functionCalls = createFunctionCalls({ currentTest: () => current.test });
+  const functionCalls = createFunctionCalls({
+    currentTest: () => current.test,
+    instrumentSource,
+  });
 
   const { readsByTest, loadingReadsByTest } = watchFileReads({ current });
 
@@ -108,14 +134,26 @@ export const createBunRecording = ({ plan, directory }: { plan: Plan; directory:
     fs.readdirSync(directory).forEach((fileName) => {
       fs.copyFileSync(path.join(directory, fileName), path.join(copied, fileName));
     });
-    const { filePath, testCount } = finishRecording({
+    const failedTests = [...failedTestFiles()].map((file) => path.relative(plan.root, file));
+    const { filePath, testCount, missCheck, totals } = saveRecording({
       root: plan.root,
       project: plan.project,
       recordingDirectory: copied,
-      failedTests: [...failedTestFiles()].map((file) => path.relative(plan.root, file)),
+      failedTests,
       durationsMs: {},
+      base: sharedRecordingBase({ root: plan.root, project: plan.project, runDirectory }).base,
     });
-    process.stdout.write(recordedMessage({ root: plan.root, filePath, testCount }).message);
+    if (!separately) {
+      reportMissCheck({ missCheck, totals });
+      process.stdout.write(recordedMessage({ root: plan.root, filePath, testCount }).message);
+      return;
+    }
+    const missedHere = missCheck.checked
+      ? missCheck.missedTests.filter((test) => tests.has(path.join(plan.root, test)))
+      : [];
+    missedHere.forEach((test) => {
+      process.stderr.write(`burstci check: ${test} failed and select would have missed it\n`);
+    });
   };
 
   const startRunning = () => {
@@ -124,19 +162,3 @@ export const createBunRecording = ({ plan, directory }: { plan: Plan; directory:
 
   return { startTest, startRunning, addImports, load, finish };
 };
-
-export const sharedRecordingDirectory = ({
-  plan,
-  storeDirectory,
-  commitSha,
-}: {
-  plan: Plan;
-  storeDirectory: string;
-  commitSha: string;
-}): { directory: string } => ({
-  directory: path.join(
-    storeDirectory,
-    "tmp",
-    `recording-${shortHash({ text: commitSha + plan.project, length: 12 }).hash}`,
-  ),
-});

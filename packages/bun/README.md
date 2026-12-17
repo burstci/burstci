@@ -26,9 +26,12 @@ On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before 
 ## Narrowing
 
 bun shares module state between test files, so a test file is also counted as calling what earlier files called, and fewer tests are skipped.
-Running `bun test --isolate` records the calls of each test file alone, which narrows the selection to the tests that called the changed functions.
+Running `bun test --isolate` records the calls of each test file alone, which narrows the selection to the tests that called the changed functions. bun gives no hook after the last file in this mode, so the record is saved after every test file.
 
 ## Coverage
 
-A `coverageThreshold` in `bunfig.toml` fails when burstci runs only some of the tests.
-Check the whole coverage only in runs where every test runs (for example `bun test --coverage` on main), or measure coverage with Vitest and [`burstci({ record: false })`](../vitest/README.md#coverage), which checks only the changed files.
+Keep `coverageThreshold` in `bunfig.toml` and run `bun test --coverage` as before; nothing else needs to be set.
+When burstci runs only some of the tests, the threshold applies only to the files changed since the record, and every test that called a changed file runs so the whole file is measured.
+The other files are loaded from a path under `.burstci/node_modules/`, which bun leaves out of the coverage report.
+The files that did not change are compared with the record instead: burstci counts the functions that the tests run now and the skipped tests called in the record. When a deleted or edited test leaves a function uncalled and the file falls below the functions threshold, the run fails and lists the lines. Lines are measured by bun for changed files only. When only some tests run (file filters, `-t`, `--shard`, `--only`), this comparison is skipped and a note is printed.
+When every test runs (the `all` mode, or when the dependencies cannot be traced), coverage covers the whole project.
