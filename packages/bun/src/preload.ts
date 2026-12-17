@@ -1,15 +1,13 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  attempt,
-  defineEnvironment,
-  guarded,
-  headCommitSha,
-  reportPlan,
-  storeDirectory,
-} from "@burstci/core";
+import { attempt, defineEnvironment, guarded, reportPlan } from "@burstci/core";
 import { z } from "zod";
-import { createBunRecording, sharedRecordingDirectory } from "./recording";
+import { commandLine, runIdentity, runsFilesSeparately, runsSomeTests } from "./command-line";
+import { coverageRequested, createCoverageScope } from "./coverage-scope";
+import { createFunctionCoverage } from "./function-coverage";
+import { createInstrumentCache } from "./instrument-cache";
+import { LOADERS, loaderOf } from "./loader";
+import { createBunRecording } from "./recording";
 import { planForRun } from "./run-plan";
 
 const TEST_FILE_PATTERN = /[._](test|spec)\.[cm]?[jt]sx?$/;
@@ -24,7 +22,20 @@ const bunEnvironment = defineEnvironment({
 
 const readSource = Bun.file.bind(Bun);
 const cwd = process.cwd();
-const { plan, isFirstFile } = planForRun({ cwd });
+const { argv } = commandLine();
+const { separately } = runsFilesSeparately({ argv });
+const {
+  enabled: coverageEnabled,
+  functionsThreshold,
+  ignoredPatterns,
+} = coverageRequested({ cwd, argv });
+const { plan, isFirstFile, runDirectory } = planForRun({
+  cwd,
+  identity: runIdentity({ argv }).identity,
+  coverWholeFiles: coverageEnabled,
+});
+const { partial } = runsSomeTests({ argv });
+const instrumentCache = createInstrumentCache({ runDirectory });
 if (isFirstFile && !bunEnvironment.read().values.BURSTCI_BUN_REPORTED) {
   bunEnvironment.write({ values: { BURSTCI_BUN_REPORTED: "1" } });
   reportPlan({ plan });
@@ -33,26 +44,32 @@ const skippedFiles = new Set(plan.skippedTests.map((testFile) => path.join(plan.
 const recording = plan.shouldRecord
   ? createBunRecording({
       plan,
-      directory: sharedRecordingDirectory({
-        plan,
-        storeDirectory: storeDirectory({ root: plan.root }).directory,
-        commitSha: headCommitSha({ cwd: plan.root }).commitSha,
-      }).directory,
+      directory: path.join(runDirectory, "recording"),
+      runDirectory,
+      separately,
+      instrumentSource: instrumentCache.instrument,
     })
   : undefined;
-const LOADERS = { ts: "ts", tsx: "tsx", jsx: "jsx", js: "js" } as const;
+if (recording && separately && isFirstFile)
+  process.stdout.write(
+    "burstci: recording the dependencies of each test file; the record is saved after every file\n",
+  );
 const transpilers = recording
   ? new Map(Object.values(LOADERS).map((loader) => [loader, new Bun.Transpiler({ loader })]))
   : undefined;
-
-const loaderOf = ({
-  file,
-}: {
-  file: string;
-}): { loader: (typeof LOADERS)[keyof typeof LOADERS] } => {
-  const extension = (file.match(/\.([cm]?[jt]sx?)$/)?.[1] ?? "js").replace(/^[cm]/, "");
-  return { loader: Object.hasOwn(LOADERS, extension) ? Reflect.get(LOADERS, extension) : "js" };
-};
+const coverageScope = createCoverageScope({ plan, enabled: coverageEnabled });
+const functionCoverage = createFunctionCoverage({
+  plan,
+  runDirectory,
+  instrumentSource: instrumentCache.instrument,
+  functionsThreshold: partial ? undefined : functionsThreshold,
+  ignoredPatterns,
+  cwd,
+});
+if (isFirstFile && partial && functionsThreshold !== undefined && !plan.runAll)
+  process.stdout.write(
+    "burstci: only some tests run, so unchanged files are not compared with the record\n",
+  );
 
 const resolvedImports = ({
   file,
@@ -80,12 +97,21 @@ if (!plan.runAll || recording) {
   Bun.plugin({
     name: "burstci",
     setup: (build) => {
+      coverageScope.register({ build });
       build.onLoad({ filter: SCRIPT_PATTERN }, async (loaded) => {
         const file = loaded.path.split("?")[0];
         const source = await readSource(file).text();
         const isTestFile = TEST_FILE_PATTERN.test(file);
+        if (!isTestFile) {
+          const { contents: instrumented } = functionCoverage.instrument({ file, source });
+          const stub = coverageScope.stubOf({ file, source: instrumented });
+          if (stub.contents !== undefined) return { contents: stub.contents, loader: "ts" };
+          if (instrumented !== source)
+            return { contents: instrumented, loader: loaderOf({ file }).loader };
+        }
         if (isTestFile) {
           if (skippedFiles.has(file)) return { contents: SKIPPED_TEST_STUB, loader: "ts" };
+          functionCoverage.startTest({ file });
           recording?.startTest({ file });
         }
         recording?.addImports({ file, imports: resolvedImports({ file, source }).imports });
@@ -107,4 +133,7 @@ if (recording) {
   const { afterAll, beforeEach } = await import("bun:test");
   beforeEach(recording.startRunning);
   afterAll(recording.finish);
+} else if (functionsThreshold !== undefined && !partial && !plan.runAll) {
+  const { afterAll } = await import("bun:test");
+  afterAll(functionCoverage.finish);
 }

@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { CALL_PROBE_NAME, type FunctionMap, instrumentSource } from "@burstci/core";
+import { CALL_PROBE_NAME, type FunctionMap } from "@burstci/core";
 
 const SPAWN_METHODS = ["spawn", "spawnSync", "$"] as const;
 
@@ -30,7 +30,16 @@ const watchCalls = ({
   );
 };
 
-export const createFunctionCalls = ({ currentTest }: { currentTest: () => string }) => {
+export const createFunctionCalls = ({
+  currentTest,
+  instrumentSource,
+}: {
+  currentTest: () => string;
+  instrumentSource: (input: { file: string; source: string }) => {
+    code: string;
+    functionMap: FunctionMap;
+  };
+}) => {
   const functionMaps = new Map<string, FunctionMap>();
   const callsInOrder = new Map<string, Map<string, Set<number>>>([["", new Map()]]);
   const spawningTests = new Set<string>();
@@ -69,7 +78,7 @@ export const createFunctionCalls = ({ currentTest }: { currentTest: () => string
   });
 
   const instrument = ({ file, source }: { file: string; source: string }) => {
-    const { code, functionMap } = instrumentSource({ filePath: file, source });
+    const { code, functionMap } = instrumentSource({ file, source });
     functionMaps.set(file, functionMap);
     return { contents: code };
   };

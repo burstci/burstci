@@ -10,8 +10,8 @@ import {
 } from "../record";
 import { FAILURE_FILE_EXTENSION } from "../recorder/writer";
 import {
+  createDependencyNormalizer,
   type NormalizedDependency,
-  normalizeDependency,
   realPathOrSelf,
 } from "./normalize-dependency";
 
@@ -82,12 +82,20 @@ const toTestDependencies = ({
   };
 };
 
-const collectProcess = ({ filePath, root }: { filePath: string; root: string }) => {
+const collectProcess = ({
+  filePath,
+  root,
+  normalize,
+}: {
+  filePath: string;
+  root: string;
+  normalize: ReturnType<typeof createDependencyNormalizer>["normalize"];
+}) => {
   const lines = readLines({ filePath }).map((line, lineIndex) => ({
     lineIndex,
     targets: line.tests.filter((test) => test !== ""),
     dependencies: line.dependencies.flatMap((entry) => {
-      const result = normalizeDependency({ entry, root });
+      const result = normalize({ entry });
       return result.kind === "kept" ? [result.dependency] : [];
     }),
   }));
@@ -172,11 +180,12 @@ export const collectRecording = ({
   failures: Failure[];
 } => {
   const { realPath: realRoot } = realPathOrSelf({ filePath: root });
+  const { normalize } = createDependencyNormalizer({ root: realRoot });
   const fileNames = fs.readdirSync(directory);
   const processes = fileNames
     .filter((fileName) => fileName.endsWith(".jsonl"))
     .map((fileName) =>
-      collectProcess({ filePath: path.join(directory, fileName), root: realRoot }),
+      collectProcess({ filePath: path.join(directory, fileName), root: realRoot, normalize }),
     );
   const targets = byTarget({ attributions: processes.flatMap(({ attributions }) => attributions) });
   const generated = byTarget({ attributions: processes.flatMap(({ generated }) => generated) });
