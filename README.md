@@ -37,9 +37,9 @@ steps:
 
 ## Configuration
 
-| Environment variable | Values          | Default                                                                                                  |
-| -------------------- | --------------- | -------------------------------------------------------------------------------------------------------- |
-| `BURSTCI_MODE`       | `select`, `all` | `select` for pull requests and merge queues on GitHub Actions, `all` for other CI runs, `select` locally |
+| Environment variable | Values          | Default                                                                                                                                                           |
+| -------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BURSTCI_MODE`       | `select`, `all` | `select` for pull requests and merge queues on GitHub Actions, `all` for other CI runs, `select` locally; the Vitest plugin's `mode` option replaces this default |
 
 ## How it works
 

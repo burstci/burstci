@@ -27,6 +27,20 @@ export default defineConfig({
 Keep running `vitest run` as before.
 On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept.
 
+## Mode
+
+`burstci({ mode: "select" })` or `burstci({ mode: "all" })` fixes the mode in the config instead of deciding it from the environment.
+`BURSTCI_MODE` (set by burstci/setup on CI) still wins over the config.
+To switch between the two from scripts, read Vitest's own `--mode`:
+
+```ts
+export default defineConfig(({ mode }) => ({
+  plugins: [burstci({ mode: mode === "all" ? "all" : "select" })],
+}));
+```
+
+Then `vitest run --mode all` runs every test and `vitest run` runs only the related ones.
+
 ## Coverage
 
 When burstci runs only some of the tests, a coverage threshold over the whole project would fail on the files those tests do not reach.

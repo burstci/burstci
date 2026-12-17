@@ -29,11 +29,14 @@ const pullRequestEventSchema = z.enum(["pull_request", "pull_request_target", "m
 
 export const decideMode = ({
   environment = process.env,
+  configuredMode,
 }: {
   environment?: Record<string, string | undefined>;
+  configuredMode?: Mode | undefined;
 } = {}): { mode: Mode } => {
   const { values } = coreEnvironment.read({ environment });
   if (values.BURSTCI_MODE) return { mode: values.BURSTCI_MODE };
+  if (configuredMode) return { mode: configuredMode };
   if (pullRequestEventSchema.safeParse(values.GITHUB_EVENT_NAME).success) return { mode: "select" };
   return { mode: values.CI ? "all" : "select" };
 };
@@ -97,16 +100,18 @@ export const createPlan = ({
   cwd,
   projectRoot,
   coverWholeFiles = false,
+  configuredMode,
 }: {
   cwd: string;
   projectRoot: string;
   coverWholeFiles?: boolean;
+  configuredMode?: Mode | undefined;
 }): { plan: Plan } => {
   const { root } = repositoryRoot({ cwd });
   const base = {
     root,
     project: path.relative(root, fs.realpathSync(projectRoot)),
-    mode: decideMode().mode,
+    mode: decideMode({ configuredMode }).mode,
     selectedTests: [],
     skippedTests: [],
     changedFiles: [],

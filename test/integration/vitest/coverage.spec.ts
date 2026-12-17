@@ -16,11 +16,11 @@ const COUNTER = "export const count = (value: number) => value + 1\n";
 
 describe(`vitest ${VERSION} coverage`, () => {
   const workspace = createWorkspace({ name: "vitest-coverage", node: "current" });
-  const coverageRun = ({ mode }: { mode: string }) => {
+  const coverageRun = ({ mode, ci }: { mode: string | undefined; ci?: string }) => {
     const { output, status } = workspace.run({
       command: "npx",
       args: ["vitest", "run", "--reporter=verbose", "--coverage"],
-      environment: { BURSTCI_MODE: mode },
+      environment: { BURSTCI_MODE: mode, CI: ci },
     });
     return { output, status, ...ranVitestTests({ output }) };
   };
@@ -98,5 +98,21 @@ describe(`vitest ${VERSION} coverage`, () => {
       "test/multiply.test.ts",
     ]);
     expect(fs.readdirSync(workspace.inside({ file: RECORDS }).filePath)).toEqual(recordsBefore);
+  });
+
+  test("mode in the config wins over the CI default, and BURSTCI_MODE wins over the config", () => {
+    workspace.write({ files: { "vitest.config.ts": CONFIG({ options: '{ mode: "select" }' }) } });
+    workspace.git({ args: ["commit", "-qam", "select in the config"] });
+    expect(coverageRun({ mode: "all" }).status).toBe(0);
+    workspace.write({ files: { "src/counter.ts": COUNTER.replace("value + 1", "1 + value") } });
+    const configured = coverageRun({ mode: undefined, ci: "true" });
+    const overridden = coverageRun({ mode: "all", ci: "true" });
+    restore();
+    expect(configured.tests).toEqual(["test/counter.test.ts"]);
+    expect(overridden.tests).toEqual([
+      "test/add.test.ts",
+      "test/counter.test.ts",
+      "test/multiply.test.ts",
+    ]);
   });
 });

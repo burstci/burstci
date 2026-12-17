@@ -17,7 +17,7 @@ export {
 } from "./functions/function-map";
 export { headCommitSha, snapshotTree } from "./git";
 export { parseJson } from "./parse-json";
-export { createPlan, type Plan, planSchema } from "./plan";
+export { createPlan, type Mode, type Plan, planSchema } from "./plan";
 export {
   type RecordData,
   recordSchema,

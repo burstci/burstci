@@ -27,6 +27,20 @@ export default defineConfig({
 `vitest run` はいつも通りのままです。
 GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足します。
 
+## モード
+
+`burstci({ mode: "select" })` か `burstci({ mode: "all" })` にすると、環境から決めずに設定でモードを固定します。
+CI で burstci/setup が渡す `BURSTCI_MODE` は設定より優先します。
+script から 2 つを切り替える時は、Vitest 自身の `--mode` を読みます。
+
+```ts
+export default defineConfig(({ mode }) => ({
+  plugins: [burstci({ mode: mode === "all" ? "all" : "select" })],
+}));
+```
+
+これで `vitest run --mode all` は全部流し、`vitest run` は関係するテストだけ流します。
+
 ## カバレッジ
 
 burstci が一部のテストだけ流すと、プロジェクト全体にかけたカバレッジの閾値は、流さなかったテストの分で落ちます。
