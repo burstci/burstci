@@ -1,8 +1,7 @@
-import fs from "node:fs";
-import path from "node:path";
 import { constructible } from "@burstci/core";
 import { z } from "zod";
 import { activate, deactivate } from "./file-hooks";
+import { writeRecording } from "./recording-file";
 import { jestRecordingEnvironment } from "./shared-state";
 
 const BUILT_IN_ENVIRONMENTS: Record<string, string> = {
@@ -59,21 +58,6 @@ const restoreVariables = ({ saved }: { saved: Map<string, string | undefined> })
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   });
-};
-
-const writeRecording = ({
-  testPath,
-  dependencies,
-}: {
-  testPath: string;
-  dependencies: Set<string>;
-}) => {
-  const directory = jestRecordingEnvironment.read().values.BURSTCI_RECORDING_DIRECTORY;
-  fs.mkdirSync(directory, { recursive: true });
-  fs.appendFileSync(
-    path.join(directory, `jest-${process.pid}-${Math.random().toString(36).slice(2)}.jsonl`),
-    `${JSON.stringify({ tests: [testPath], dependencies: [...dependencies] })}\n`,
-  );
 };
 
 const createEnvironment = ({ args }: { args: object[] }) => {

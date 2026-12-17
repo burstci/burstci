@@ -96,14 +96,14 @@ const readFileReason = ({
   dependencies: TestDependencies;
   filePath: string;
 }): { reason?: string } => {
-  if (context.recorded.tree.has(filePath) || context.current.tree.has(filePath))
-    return context.changedFiles.has(filePath)
-      ? changedFileReason({ context, testFile, dependencies, filePath })
-      : {};
+  const tracked = context.recorded.tree.has(filePath) || context.current.tree.has(filePath);
+  if (tracked && context.changedFiles.has(filePath))
+    return changedFileReason({ context, testFile, dependencies, filePath });
   if (Object.hasOwn(context.record.generatedFiles, filePath)) {
     const { cause } = generatedFileChange({ context, filePath, visited: new Set() });
     return cause === undefined ? {} : { reason: `generated:${filePath} <- ${cause}` };
   }
+  if (tracked) return {};
   const { directory } = ownerPackage({ context, filePath });
   return context.changedDirectories.has(directory) && !filePath.startsWith("node_modules")
     ? { reason: `owner:${directory} via ${filePath}` }

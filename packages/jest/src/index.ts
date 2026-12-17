@@ -16,6 +16,7 @@ import {
   jestEnvironment,
   jestStateSchema,
 } from "./shared-state";
+import { wrappedTransforms } from "./transforms";
 
 type ConfigInput = JestConfig | (() => JestConfig | Promise<JestConfig>);
 
@@ -77,6 +78,10 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
               burstciBaseEnvironment:
                 project.testEnvironment ?? userConfig.testEnvironment ?? "node",
             },
+            ...wrappedTransforms({
+              transform: project.transform,
+              rootDir: path.resolve(directory, project.rootDir ?? userConfig.rootDir ?? "."),
+            }),
           }
         : {}),
     });

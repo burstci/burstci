@@ -6,6 +6,7 @@ import {
   DEPENDENCY_FIELDS,
   recordingLineSchema,
   type TestDependencies,
+  TRANSFORM_TARGET_PREFIX,
   testDependenciesSchema,
 } from "../record";
 import { FAILURE_FILE_EXTENSION } from "../recorder/writer";
@@ -14,10 +15,9 @@ import {
   type NormalizedDependency,
   realPathOrSelf,
 } from "./normalize-dependency";
+import { GLOBAL_TARGET, targetKey } from "./targets";
 
 type Attribution = { target: string; dependency: NormalizedDependency };
-
-const GLOBAL_TARGET = "";
 
 const readLines = ({ filePath }: { filePath: string }) =>
   fs
@@ -115,13 +115,7 @@ const collectProcess = ({
   const lastLineOfTarget = new Map(
     lines.flatMap(({ lineIndex, targets }) =>
       (targets.length === 0 ? [GLOBAL_TARGET] : targets).map(
-        (target) =>
-          [
-            target === GLOBAL_TARGET
-              ? GLOBAL_TARGET
-              : path.relative(root, realPathOrSelf({ filePath: target }).realPath),
-            lineIndex,
-          ] as const,
+        (target) => [targetKey({ target, root }).key, lineIndex] as const,
       ),
     ),
   );
@@ -189,10 +183,17 @@ export const collectRecording = ({
     );
   const targets = byTarget({ attributions: processes.flatMap(({ attributions }) => attributions) });
   const generated = byTarget({ attributions: processes.flatMap(({ generated }) => generated) });
+  const isTransform = ({ target }: { target: string }) =>
+    target.startsWith(TRANSFORM_TARGET_PREFIX);
+  const transformed = [...targets]
+    .filter(([target]) => isTransform({ target }))
+    .map(([target, dependencies]) => [target.slice(TRANSFORM_TARGET_PREFIX.length), dependencies]);
   return {
-    tests: Object.fromEntries([...targets].filter(([target]) => target !== GLOBAL_TARGET)),
+    tests: Object.fromEntries(
+      [...targets].filter(([target]) => target !== GLOBAL_TARGET && !isTransform({ target })),
+    ),
     global: targets.get(GLOBAL_TARGET) ?? testDependenciesSchema.parse({}),
-    generatedFiles: Object.fromEntries(generated),
+    generatedFiles: Object.fromEntries([...generated, ...transformed]),
     failures: readFailures({ directory, fileNames }).failures,
   };
 };

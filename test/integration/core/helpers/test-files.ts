@@ -48,6 +48,7 @@ execFileSync('true')
 execFileSync('true', { env: { PATH: process.env.PATH } })
 spawnSync('true x', ['y'])
 execSync('true ignored')
+execSync('LOCAL=1; LOCAL=1 true && true;')
 fs.existsSync('fs')
 fs.existsSync('http://example.invalid/burstci')
 await finished(new workerThreads.Worker('1', { eval: true }))
@@ -68,8 +69,11 @@ execFileSync(process.execPath, ['scripts/generate-output.mjs'])
     "test/template.test.mjs": `import assert from 'node:assert'
 import fs from 'node:fs'
 assert.match(process.env.FAIL_TEMPLATE ? '' : fs.readFileSync('src/template.txt', 'utf8'), /template/)
-if (process.env.UNRECORDED_TEMPLATE)
-  fs.appendFileSync(\`\${process.env.BURSTCI_RECORDING_DIRECTORY}/unrecorded.jsonl\`, JSON.stringify({ tests: [import.meta.filename], dependencies: ['command:unrecorded subprocess'] }) + '\\n')
+if (process.env.UNRECORDED_TEMPLATE) {
+  const { execFileSync, spawnSync } = await import('node:child_process')
+  execFileSync('/bin/sh', ['-c', 'exit 0'])
+  spawnSync('burstci-missing-program')
+}
 `,
     "test/generated.test.mjs": `import assert from 'node:assert'
 import fs from 'node:fs'

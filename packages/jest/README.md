@@ -29,6 +29,7 @@ module.exports = require("@burstci/jest")(
 A function that returns your config also works: `require("@burstci/jest")(async () => ({ ... }), { mode })`.
 Keep running `jest` as before.
 With `projects`, the wrapper also covers the projects written inline.
+Files a custom `transform` reads while transforming a file (and files read by processes it starts) are recorded for every test that loads the transformed file, even when Jest reuses the transformed code from memory.
 On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `XXX`. The variable name is up to you; burstci does not read it.
 
 ## Known limitations

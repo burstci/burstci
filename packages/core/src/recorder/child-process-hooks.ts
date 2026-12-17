@@ -2,7 +2,9 @@ import childProcess from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { UNRECORDED_SUBPROCESS } from "../record";
 import { type PathValue, pathValueSchema, toPathString } from "./entry-path";
+import { isOpaqueCommand } from "./opaque-command";
 import { type ArgumentList, type MethodName, wrapMethod } from "./wrap-function";
 import type { Writer } from "./writer";
 
@@ -109,6 +111,9 @@ const recordCommand = ({
       writer.record({ kind: "read", value: filePath });
     });
   writer.record({ kind: "exists", value: path.resolve(cwd) });
+  const program = String(toPathString({ value: file }).text);
+  const { opaque } = writer.silently({ run: () => isOpaqueCommand({ file: program, args, cwd }) });
+  if (opaque) writer.record({ kind: "command", value: UNRECORDED_SUBPROCESS });
 };
 
 const optionsIndexOf = ({

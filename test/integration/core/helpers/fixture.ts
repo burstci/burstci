@@ -79,5 +79,11 @@ export const prepareCoreFixture = ({ workspace }: { workspace: Workspace }) => {
     },
   });
   installBurstci({ workspace, packages: ["core"] });
+  workspace.write({
+    files: {
+      "node_modules/.bin/true": "#!/usr/bin/env node\n",
+      "node_modules/.bin/true x": "#!/usr/bin/env node\n",
+    },
+  });
   workspace.commit();
 };
