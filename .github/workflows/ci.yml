@@ -189,5 +189,8 @@ jobs:
           path: coverage-parts/
           merge-multiple: true
 
+      - name: Drop the coverage of files that another part loaded
+        run: node test/helpers/keep-loaded-coverage.ts coverage-parts
+
       - name: Check the merged coverage
         run: pnpm exec vitest --merge-reports coverage-parts --coverage
