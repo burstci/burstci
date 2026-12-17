@@ -10,7 +10,7 @@ import { type Failure, guarded } from "../failure";
 import { headCommitSha } from "../git";
 import { FORMAT_VERSION, type RecordData } from "../record";
 import { activeRecorder } from "../recorder/handle";
-import { takeSnapshot } from "../snapshot";
+import { type Snapshot, takeSnapshot } from "../snapshot";
 import { loadLatestRecord, saveRecord } from "../store/index";
 import { checkMisses, nextTotals, reportMissCheck } from "./miss-check";
 
@@ -70,21 +70,46 @@ const reportRecordingFailures = ({ failures }: { failures: Failure[] }) => {
     );
 };
 
-export const finishRecording = ({
+type RecordingBase = { snapshot: Snapshot; previous: RecordData | undefined };
+
+export const recordingBase = ({
   root,
   project,
-  recordingDirectory,
-  failedTests,
-  durationsMs,
-  extraGlobalFiles = [],
 }: {
+  root: string;
+  project: string;
+}): { base: RecordingBase } => {
+  const { recorder } = activeRecorder();
+  const run = (): { base: RecordingBase } => {
+    const loaded = loadLatestRecord({ root, project });
+    return {
+      base: {
+        snapshot: takeSnapshot({ root }).snapshot,
+        previous: loaded.kind === "found" ? loaded.record : undefined,
+      },
+    };
+  };
+  return recorder ? recorder.writer.silently({ run }) : run();
+};
+
+type RecordingResult = {
   root: string;
   project: string;
   recordingDirectory: string;
   failedTests: string[];
   durationsMs: Record<string, number>;
   extraGlobalFiles?: string[];
-}): { filePath: string; testCount: number } => {
+};
+
+export const saveRecording = ({
+  root,
+  project,
+  recordingDirectory,
+  failedTests,
+  durationsMs,
+  extraGlobalFiles = [],
+  base: { snapshot, previous },
+}: RecordingResult & { base: RecordingBase }) => {
   const { recorder } = activeRecorder();
   if (recorder?.writer.directory === recordingDirectory) recorder.writer.close();
   const collected = collectRecording({ directory: recordingDirectory, root });
@@ -94,18 +119,14 @@ export const finishRecording = ({
     tests: Object.keys(collected.tests),
   });
   reportRecordingFailures({ failures: collected.failures });
-  const { snapshot } = takeSnapshot({ root });
   const globalReadFiles = [
     ...new Set([
       ...collected.global.readFiles,
       ...repositoryRelativeFiles({ root, files: extraGlobalFiles }),
     ]),
   ].sort();
-  const loaded = loadLatestRecord({ root, project });
-  const previous = loaded.kind === "found" ? loaded.record : undefined;
   const { missCheck } = checkMisses({ previous, snapshot, project, failedTests, root });
   const { totals } = nextTotals({ previous, missCheck });
-  reportMissCheck({ missCheck, totals });
   const record: RecordData = {
     formatVersion: FORMAT_VERSION,
     commitSha: headCommitSha({ cwd: root }).commitSha,
@@ -126,7 +147,18 @@ export const finishRecording = ({
   };
   const { filePath } = saveRecord({ root, record });
   removeRecordingDirectory({ directory: recordingDirectory });
-  return { filePath, testCount: Object.keys(record.tests).length };
+  return { filePath, testCount: Object.keys(record.tests).length, missCheck, totals };
+};
+
+export const finishRecording = (
+  result: RecordingResult,
+): { filePath: string; testCount: number } => {
+  const { filePath, testCount, missCheck, totals } = saveRecording({
+    ...result,
+    base: recordingBase({ root: result.root, project: result.project }).base,
+  });
+  reportMissCheck({ missCheck, totals });
+  return { filePath, testCount };
 };
 
 export const recordedMessage = ({

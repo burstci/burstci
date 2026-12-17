@@ -3,49 +3,53 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createPlan, guarded, type Plan, parseJson, planSchema } from "@burstci/core";
-import { z } from "zod";
 
-const SAME_PROCESS_TOLERANCE_MS = 1000;
-
-const runPlanSchema = z.object({
-  processId: z.number(),
-  startedAtMs: z.number(),
-  plan: planSchema,
-});
-
-const runPlanFile = ({ cwd }: { cwd: string }): { file: string } => ({
-  file: path.join(
+const projectDirectory = ({ cwd }: { cwd: string }): { directory: string } => ({
+  directory: path.join(
     os.tmpdir(),
-    `burstci-bun-plan-${createHash("sha1").update(cwd).digest("hex").slice(0, 16)}.json`,
+    `burstci-bun-${createHash("sha1").update(cwd).digest("hex").slice(0, 16)}`,
   ),
 });
 
-const storedPlan = ({ file }: { file: string }) =>
-  parseJson({
-    text: guarded({
-      label: `reading ${file}`,
-      run: () => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""),
-      fallback: "",
-    }),
-    schema: runPlanSchema,
-  }).value;
-
-export const planForRun = ({ cwd }: { cwd: string }): { plan: Plan; isFirstFile: boolean } => {
-  const { file } = runPlanFile({ cwd });
-  const startedAtMs = Date.now() - process.uptime() * 1000;
-  const stored = storedPlan({ file });
-  if (
-    stored &&
-    stored.processId === process.pid &&
-    Math.abs(stored.startedAtMs - startedAtMs) < SAME_PROCESS_TOLERANCE_MS
-  )
-    return { plan: stored.plan, isFirstFile: false };
-  const { plan } = createPlan({ cwd, projectRoot: cwd });
+const removeOtherRuns = ({ directory, runName }: { directory: string; runName: string }) => {
   guarded({
-    label: `writing ${file}`,
-    run: () =>
-      fs.writeFileSync(file, JSON.stringify({ processId: process.pid, startedAtMs, plan })),
+    label: `removing earlier runs in ${directory}`,
+    run: () => {
+      fs.readdirSync(directory)
+        .filter((name) => name !== runName)
+        .forEach((name) => {
+          fs.rmSync(path.join(directory, name), { recursive: true, force: true });
+        });
+    },
     fallback: undefined,
   });
-  return { plan, isFirstFile: true };
+};
+
+export const planForRun = ({
+  cwd,
+  identity,
+  coverWholeFiles,
+}: {
+  cwd: string;
+  identity: string;
+  coverWholeFiles: boolean;
+}): { plan: Plan; isFirstFile: boolean; runDirectory: string } => {
+  const { directory } = projectDirectory({ cwd });
+  const runDirectory = path.join(directory, identity);
+  const file = path.join(runDirectory, "plan.json");
+  const stored = fs.existsSync(file)
+    ? parseJson({ text: fs.readFileSync(file, "utf8"), schema: planSchema }).value
+    : undefined;
+  if (stored) return { plan: stored, isFirstFile: false, runDirectory };
+  const { plan } = createPlan({ cwd, projectRoot: cwd, coverWholeFiles });
+  guarded({
+    label: `writing ${file}`,
+    run: () => {
+      fs.mkdirSync(runDirectory, { recursive: true });
+      removeOtherRuns({ directory, runName: identity });
+      fs.writeFileSync(file, JSON.stringify(plan));
+    },
+    fallback: undefined,
+  });
+  return { plan, isFirstFile: true, runDirectory };
 };

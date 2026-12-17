@@ -3,10 +3,16 @@ import path from "node:path";
 import type { FunctionMap } from "../functions/function-map";
 import { parseJson } from "../parse-json";
 import { type Calls, recordingLineSchema } from "../record";
-import { normalizeDependency, realPathOrSelf } from "./normalize-dependency";
+import { createDependencyNormalizer, realPathOrSelf } from "./normalize-dependency";
 
-const relativeSource = ({ filePath, root }: { filePath: string; root: string }) => {
-  const result = normalizeDependency({ entry: { kind: "read", filePath }, root });
+const relativeSource = ({
+  filePath,
+  normalize,
+}: {
+  filePath: string;
+  normalize: ReturnType<typeof createDependencyNormalizer>["normalize"];
+}) => {
+  const result = normalize({ entry: { kind: "read", filePath } });
   return result.kind === "kept" && result.dependency.kind === "read"
     ? { relativePath: result.dependency.value }
     : {};
@@ -29,6 +35,7 @@ export const collectCalls = ({
   root: string;
   tests: string[];
 }): { calls: Record<string, Calls>; functionMaps: Record<string, FunctionMap> } => {
+  const { normalize } = createDependencyNormalizer({ root });
   const processes = fs
     .readdirSync(directory)
     .filter((fileName) => fileName.endsWith(".jsonl"))
@@ -44,7 +51,7 @@ export const collectCalls = ({
   const lines = processes.flat();
   const relativeEntries = <Value>(entries: Record<string, Value>) =>
     Object.entries(entries).flatMap(([filePath, value]) => {
-      const { relativePath } = relativeSource({ filePath, root });
+      const { relativePath } = relativeSource({ filePath, normalize });
       return relativePath === undefined ? [] : [[relativePath, value] as const];
     });
   const callEntriesOf = ({ line }: { line: (typeof lines)[number] }) =>
