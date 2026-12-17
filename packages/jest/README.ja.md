@@ -23,8 +23,10 @@ module.exports = require("@burstci/jest")({
 
 設定を返す関数も渡せます: `require("@burstci/jest")(async () => ({ ... }))`。
 `jest` はいつも通りのままです。
+`projects` を使う時も、その中に書いた project にも効きます。
 GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足します。
 
 ## 分かっている制約
 
 - CLI に `--reporters` を渡すと burstci の reporter が外れ、記録が残りません (選ぶ方は動きます)。
+- テスト環境を使わない独自の `runner` (テストファイルごとに子プロセスで流すものなど) は記録できないため、全件流し続け、その旨を表示します。

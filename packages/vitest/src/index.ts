@@ -30,12 +30,11 @@ type SharedState = {
   recordingDirectory?: string;
   vitest?: Vitest;
   configDependencies: Set<string>;
-  openProjects: number;
   finished: boolean;
   setup?: Promise<{ plan: Plan }>;
 };
 
-const state: SharedState = { configDependencies: new Set(), openProjects: 0, finished: false };
+const state: SharedState = { configDependencies: new Set(), finished: false };
 
 const escapeGlob = ({ pattern }: { pattern: string }): { escaped: string } => ({
   escaped: pattern.replace(GLOB_SPECIAL_CHARACTERS, "\\$&"),
@@ -111,13 +110,14 @@ const testConfig = async ({
 }: {
   plan: Plan;
   root: string;
-  userTest: { exclude?: string[] };
+  userTest: { exclude?: string[]; dir?: string };
 }) => {
   if (plan.runAll) return {};
   const { configDefaults } = await import("vitest/config");
+  const testDirectory = path.resolve(root, userTest.dir ?? "");
   const skipped = plan.skippedTests.map(
     (testFile) =>
-      escapeGlob({ pattern: path.relative(root, path.join(plan.root, testFile)) }).escaped,
+      escapeGlob({ pattern: path.relative(testDirectory, path.join(plan.root, testFile)) }).escaped,
   );
   const changedFiles = plan.changedFiles.map((filePath) => path.join(plan.root, filePath));
   return {
@@ -132,8 +132,28 @@ const testConfig = async ({
 
 const userConfigSchema = z.object({
   root: z.string().optional(),
-  test: z.object({ exclude: z.array(z.string()).optional() }).default({}),
+  test: z
+    .object({ exclude: z.array(z.string()).optional(), dir: z.string().optional() })
+    .default({}),
 });
+
+const pluginEntrySchema = z.custom<object | boolean | null | undefined>(() => true);
+const inlineProjectSchema = z.looseObject({ plugins: z.array(pluginEntrySchema).optional() });
+const projectsConfigSchema = z.object({
+  test: z.object({ projects: z.array(pluginEntrySchema).default([]) }).default({ projects: [] }),
+});
+const burstciPluginSchema = z.object({ name: z.literal("burstci") });
+
+const inlineProjects = ({ config }: { config: object }): { projects: object[] } => ({
+  projects: projectsConfigSchema
+    .parse(config)
+    .test.projects.filter((entry): entry is object => inlineProjectSchema.safeParse(entry).success),
+});
+
+const includesBurstci = ({ plugins }: { plugins: z.infer<typeof pluginEntrySchema>[] }) =>
+  plugins
+    .flat(Number.POSITIVE_INFINITY)
+    .some((plugin) => burstciPluginSchema.safeParse(plugin).success);
 
 const resolvedConfigSchema = z.object({
   configFileDependencies: z.array(z.string()).default([]),
@@ -142,8 +162,12 @@ const resolvedConfigSchema = z.object({
 const burstci = ({ record = true }: { record?: boolean } = {}): Plugin => ({
   name: "burstci",
   config: async (config) => {
+    inlineProjects({ config }).projects.forEach((project) => {
+      const plugins = inlineProjectSchema.parse(project).plugins ?? [];
+      if (!includesBurstci({ plugins }))
+        Reflect.set(project, "plugins", [...plugins, burstci({ record })]);
+    });
     const userConfig = userConfigSchema.parse(config);
-    state.openProjects += 1;
     const root = path.resolve(userConfig.root ?? process.cwd());
     state.setup ??= setUp({ root, record });
     const { plan } = await state.setup;
@@ -155,11 +179,9 @@ const burstci = ({ record = true }: { record?: boolean } = {}): Plugin => ({
     });
   },
   configureVitest: ({ vitest }) => {
-    state.vitest ??= vitest;
-  },
-  buildEnd: () => {
-    state.openProjects -= 1;
-    if (state.openProjects <= 0) finish();
+    if (state.vitest) return;
+    state.vitest = vitest;
+    vitest.onClose(finish);
   },
 });
 

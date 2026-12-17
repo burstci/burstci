@@ -1,4 +1,5 @@
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   createPlan,
   parseJson,
@@ -19,6 +20,15 @@ const escapeRegExp = ({ text }: { text: string }): { escaped: string } => ({
   escaped: text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
 });
 
+const STACK_LOCATION = /\(?((?:file:\/\/)?\/[^()]*?):\d+:\d+\)?$/gm;
+
+const callerDirectory = (): { directory: string } => {
+  const outside = [...String(new Error().stack).matchAll(STACK_LOCATION)]
+    .map(([, location]) => (location.startsWith("file:") ? fileURLToPath(location) : location))
+    .filter((file) => !file.startsWith(__dirname));
+  return { directory: path.dirname([...outside, path.join(process.cwd(), "jest.config.js")][0]) };
+};
+
 const resolveUserConfig = async ({ config }: { config: ConfigInput }) => {
   const resolved = typeof config === "function" ? await config() : config;
   return { userConfig: jestConfigSchema.parse(resolved) };
@@ -32,41 +42,61 @@ const savedConfig = () => {
   return { config: value?.config };
 };
 
-const burstci =
-  (config: ConfigInput = {}) =>
-  async (): Promise<JestConfig> => {
+const burstci = (config: ConfigInput = {}) => {
+  const { directory } = callerDirectory();
+  return async (): Promise<JestConfig> => {
     const { userConfig } = await resolveUserConfig({ config });
     const saved = savedConfig();
     if (saved.config) return saved.config;
-    const root = path.resolve(userConfig.rootDir ?? process.cwd());
+    const root = path.resolve(directory, userConfig.rootDir ?? ".");
     const { plan } = createPlan({ cwd: root, projectRoot: root });
     reportPlan({ plan });
-    const selection = plan.runAll
-      ? {}
-      : {
-          testPathIgnorePatterns: [
-            ...(userConfig.testPathIgnorePatterns ?? ["/node_modules/"]),
-            ...plan.skippedTests.map(
-              (testFile) => `^${escapeRegExp({ text: path.join(plan.root, testFile) }).escaped}$`,
-            ),
-          ],
-          passWithNoTests: true,
-        };
     const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
-    const recordingConfig = recording
-      ? {
-          testEnvironment: path.join(__dirname, "environment.js"),
-          testEnvironmentOptions: {
-            ...userConfig.testEnvironmentOptions,
-            burstciBaseEnvironment: userConfig.testEnvironment ?? "node",
-          },
-          reporters: [
-            ...(userConfig.reporters ?? ["default"]),
-            path.join(__dirname, "reporter.js"),
-          ],
-        }
-      : {};
-    const finalConfig = { ...userConfig, ...selection, ...recordingConfig };
+    const projectSettings = ({ project }: { project: JestConfig }) => ({
+      ...(plan.runAll
+        ? {}
+        : {
+            testPathIgnorePatterns: [
+              ...(project.testPathIgnorePatterns ?? ["/node_modules/"]),
+              ...plan.skippedTests.map(
+                (testFile) => `^${escapeRegExp({ text: path.join(plan.root, testFile) }).escaped}$`,
+              ),
+            ],
+          }),
+      ...(recording
+        ? {
+            testEnvironment: path.join(__dirname, "environment.js"),
+            testEnvironmentOptions: {
+              ...project.testEnvironmentOptions,
+              burstciBaseEnvironment:
+                project.testEnvironment ?? userConfig.testEnvironment ?? "node",
+            },
+          }
+        : {}),
+    });
+    const projects = userConfig.projects?.map((project) => {
+      const parsed = jestConfigSchema.safeParse(project);
+      return parsed.success
+        ? { ...parsed.data, ...projectSettings({ project: parsed.data }) }
+        : project;
+    });
+    const globalSettings = {
+      ...(plan.runAll ? {} : { passWithNoTests: true }),
+      ...(recording
+        ? {
+            reporters: [
+              ...(userConfig.reporters ?? ["default"]),
+              path.join(__dirname, "reporter.js"),
+            ],
+          }
+        : {}),
+      ...(projects ? { projects } : {}),
+    };
+    const finalConfig = {
+      ...userConfig,
+      ...projectSettings({ project: userConfig }),
+      ...globalSettings,
+    };
     if (recording)
       jestEnvironment.write({
         values: {
@@ -87,5 +117,6 @@ const burstci =
     });
     return finalConfig;
   };
+};
 
 export = burstci;

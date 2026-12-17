@@ -25,6 +25,7 @@ export default defineConfig({
 ```
 
 `vitest run` はいつも通りのままです。
+`test.projects` を使う時も、ルートの設定に入れたプラグインがその中に書いた project にも効きます。
 GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足します。
 
 ## カバレッジ

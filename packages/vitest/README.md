@@ -25,6 +25,7 @@ export default defineConfig({
 ```
 
 Keep running `vitest run` as before.
+With `test.projects`, the plugin in the root config also covers the inline projects.
 On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept.
 
 ## Coverage

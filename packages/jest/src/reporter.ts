@@ -6,7 +6,7 @@ import { jestEnvironment, jestStateSchema } from "./shared-state";
 const testResultSchema = z.object({
   testFilePath: z.string(),
   numFailingTests: z.number(),
-  testExecError: z.looseObject({ message: z.string().optional() }).optional(),
+  testExecError: z.looseObject({ message: z.string().optional() }).nullish(),
   perfStats: z.object({ start: z.number(), end: z.number() }),
 });
 
@@ -30,7 +30,11 @@ const saveRecord = ({ results }: { results: object }) => {
       ]),
     ),
   });
-  process.stdout.write(recordedMessage({ root: state.root, filePath, testCount }).message);
+  process.stdout.write(
+    testCount === 0 && testResults.length > 0
+      ? "burstci: no test file was recorded, so every test keeps running (a custom Jest runner that skips the test environment cannot be recorded)\n"
+      : recordedMessage({ root: state.root, filePath, testCount }).message,
+  );
 };
 
 const onRunComplete = (_contexts: Set<object>, results: object) =>

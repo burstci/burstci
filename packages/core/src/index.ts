@@ -15,6 +15,7 @@ export {
   type FunctionMap,
   instrumentSource,
 } from "./functions/function-map";
+export { hideCallProbes, stripCallProbes } from "./functions/hidden-probes";
 export { headCommitSha, snapshotTree } from "./git";
 export { parseJson } from "./parse-json";
 export { createPlan, type Plan, planSchema } from "./plan";
