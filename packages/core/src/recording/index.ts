@@ -79,13 +79,17 @@ export const recordingBase = ({
   root: string;
   project: string;
 }): { base: RecordingBase } => {
-  const loaded = loadLatestRecord({ root, project });
-  return {
-    base: {
-      snapshot: takeSnapshot({ root }).snapshot,
-      previous: loaded.kind === "found" ? loaded.record : undefined,
-    },
+  const { recorder } = activeRecorder();
+  const run = (): { base: RecordingBase } => {
+    const loaded = loadLatestRecord({ root, project });
+    return {
+      base: {
+        snapshot: takeSnapshot({ root }).snapshot,
+        previous: loaded.kind === "found" ? loaded.record : undefined,
+      },
+    };
   };
+  return recorder ? recorder.writer.silently({ run }) : run();
 };
 
 type RecordingResult = {
