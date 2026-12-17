@@ -25,6 +25,11 @@ export default defineConfig({
 })
 `;
 
+const FILE_PROJECTS = `import { defineConfig } from 'vitest/config'
+import burstci from '@burstci/vitest'
+export default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { reporters: ['default'], projects: ['extra'] } })
+`;
+
 describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
   "vitest $version projects",
   ({ version, node }) => {
@@ -41,6 +46,7 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
         files: {
           "vitest.per-project.config.ts": PLUGIN_PER_PROJECT,
           "vitest.root.config.ts": ROOT_PLUGIN,
+          "vitest.files.config.ts": FILE_PROJECTS,
           "extra/vitest.config.ts":
             "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { name: 'extra', include: ['*.spec.ts'] } })\n",
           "extra/one.spec.ts": "import { test } from 'vitest'\ntest('one', () => {})\n",
@@ -52,6 +58,21 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
     test("a run filtered to one project still records", () => {
       const args = ["--config", "vitest.per-project.config.ts", "--project", "first"];
       expect(run({ mode: "all", args }).output).toContain("recorded dependencies of 1 test files");
+    });
+
+    test("projects that are only config files still record", () => {
+      const { output } = workspace.run({
+        command: "npx",
+        args: ["vitest", "run", "--config", "vitest.files.config.ts"],
+        environment: { FIXTURE_MODE: "all" },
+      });
+      expect(output).toContain("recorded dependencies of 1 test files");
+    });
+
+    test("projects that are only config files still record with a reporter on the command line", () => {
+      const { output } = run({ mode: "all", args: ["--config", "vitest.files.config.ts"] });
+      expect(output).toContain("saving the record without test results");
+      expect(output).toContain("recorded dependencies of 1 test files");
     });
 
     test("inline projects under a root plugin run only the affected tests", () => {
