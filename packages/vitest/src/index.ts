@@ -18,6 +18,7 @@ import type { Plugin } from "vitest/config";
 import type { Vitest } from "vitest/node";
 import { z } from "zod";
 import { testConfig } from "./test-config";
+import { checkVersion } from "./version-check";
 
 const workerHookPath = fileURLToPath(new URL("./worker-hook.js", import.meta.url));
 const testModuleSchema = z.object({
@@ -34,6 +35,7 @@ type SharedState = {
   configDependencies: Set<string>;
   finished: boolean;
   setup?: Promise<{ plan: Plan }>;
+  versionCheck?: Promise<{ supported: boolean }>;
 };
 
 const state: SharedState = { configDependencies: new Set(), finished: false };
@@ -144,6 +146,9 @@ const optionsSchema = z
 const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
   name: "burstci",
   config: async (config) => {
+    state.versionCheck ??= checkVersion();
+    const { supported } = await state.versionCheck;
+    if (!supported) return {};
     inlineProjects({ config }).projects.forEach((project) => {
       const plugins = inlineProjectSchema.parse(project).plugins ?? [];
       if (!includesBurstci({ plugins }))
