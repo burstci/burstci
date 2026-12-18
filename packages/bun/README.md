@@ -18,7 +18,7 @@ bun 1.2.22 to 1.4 is supported.
 // burstci.ts
 import burstci from "@burstci/bun";
 
-await burstci({ mode: process.env.TEST_MODE === "all" ? "all" : "select" });
+await burstci({ mode: process.env.XXX === "all" ? "all" : "select" });
 ```
 
 ```toml
@@ -30,7 +30,7 @@ preload = ["./burstci.ts"]
 `mode` is required; see [Mode](../../README.md#mode) for what each value does.
 
 Keep running `bun test` as before.
-On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `TEST_MODE`.
+On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `XXX`. The variable name is up to you; burstci does not read it.
 
 ## Narrowing
 

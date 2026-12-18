@@ -35,8 +35,10 @@ CLI を包むのではなくテストツールのプラグインなので、設�
 burstci はこれを環境変数から決めないので、決め方を設定に書きます。例:
 
 ```ts
-burstci({ mode: process.env.TEST_MODE === "all" ? "all" : "select" });
+burstci({ mode: process.env.XXX === "all" ? "all" : "select" });
 ```
+
+変数名は自由です (burstci は読みません)。
 
 値が無い・違う時は、全部のテストを流して理由を表示します。
 
@@ -52,7 +54,7 @@ steps:
     uses: burstci/setup@v1
   - run: npm test
     env:
-      TEST_MODE: ${{ steps.burstci.outputs.mode }}
+      XXX: ${{ steps.burstci.outputs.mode }}
 ```
 
 ## しくみ

@@ -20,7 +20,7 @@ module.exports = require("@burstci/jest")(
   {
     // 今の設定
   },
-  { mode: process.env.TEST_MODE === "all" ? "all" : "select" },
+  { mode: process.env.XXX === "all" ? "all" : "select" },
 );
 ```
 
@@ -28,7 +28,7 @@ module.exports = require("@burstci/jest")(
 
 設定を返す関数も渡せます: `require("@burstci/jest")(async () => ({ ... }), { mode })`。
 `jest` はいつも通りのままです。
-GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `TEST_MODE` に渡します。
+GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `XXX` に渡します。変数名は自由です (burstci は読みません)。
 
 ## 分かっている制約
 

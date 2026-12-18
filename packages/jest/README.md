@@ -20,7 +20,7 @@ module.exports = require("@burstci/jest")(
   {
     // your config
   },
-  { mode: process.env.TEST_MODE === "all" ? "all" : "select" },
+  { mode: process.env.XXX === "all" ? "all" : "select" },
 );
 ```
 
@@ -28,7 +28,7 @@ module.exports = require("@burstci/jest")(
 
 A function that returns your config also works: `require("@burstci/jest")(async () => ({ ... }), { mode })`.
 Keep running `jest` as before.
-On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `TEST_MODE`.
+On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `XXX`. The variable name is up to you; burstci does not read it.
 
 ## Known limitations
 

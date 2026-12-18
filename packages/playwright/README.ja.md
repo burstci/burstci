@@ -24,14 +24,14 @@ module.exports = burstci(
   defineConfig({
     // 今の設定
   }),
-  { mode: process.env.TEST_MODE === "all" ? "all" : "select" },
+  { mode: process.env.XXX === "all" ? "all" : "select" },
 );
 ```
 
 `mode` は必須です。それぞれの値の意味は [モード](../../README.ja.md#モード) を見てください。
 
 `playwright test` はいつも通りのままです。
-GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `TEST_MODE` に渡します。
+GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `XXX` に渡します。変数名は自由です (burstci は読みません)。
 
 ## 何を記録するか
 

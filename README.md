@@ -35,8 +35,10 @@ Every plugin takes a required `mode`:
 burstci reads no environment variable to decide it, so write the rule in your config, for example:
 
 ```ts
-burstci({ mode: process.env.TEST_MODE === "all" ? "all" : "select" });
+burstci({ mode: process.env.XXX === "all" ? "all" : "select" });
 ```
+
+The variable name is up to you; burstci does not read it.
 
 A missing or unknown value runs every test and prints why.
 
@@ -52,7 +54,7 @@ steps:
     uses: burstci/setup@v1
   - run: npm test
     env:
-      TEST_MODE: ${{ steps.burstci.outputs.mode }}
+      XXX: ${{ steps.burstci.outputs.mode }}
 ```
 
 ## How it works
