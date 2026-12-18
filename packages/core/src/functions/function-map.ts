@@ -45,11 +45,28 @@ const childNodes = ({ node }: { node: object }): { children: SyntaxNode[] } => (
     .filter((value) => typeof value === "object" && isSyntaxNode(value)),
 });
 
-const functionNodes = ({ node }: { node: object }): { functions: FunctionNode[] } => ({
-  functions: childNodes({ node }).children.flatMap((child) => [
-    ...(isFunctionNode(child) ? [child] : []),
-    ...functionNodes({ node: child }).functions,
-  ]),
+type FoundFunction = { node: FunctionNode; owner?: FunctionNode };
+
+const contains = ({ outer, inner }: { outer: SyntaxNode; inner: SyntaxNode }) =>
+  outer.start <= inner.start && inner.end <= outer.end;
+
+const functionNodes = ({
+  node,
+  owner,
+}: {
+  node: object;
+  owner?: FunctionNode;
+}): { functions: FoundFunction[] } => ({
+  functions: childNodes({ node }).children.flatMap((child) => {
+    const childOwner =
+      isSyntaxNode(node) && isFunctionNode(node) && contains({ outer: node.body, inner: child })
+        ? node
+        : owner;
+    return [
+      ...(isFunctionNode(child) ? [{ node: child, owner: childOwner }] : []),
+      ...functionNodes({ node: child, owner: childOwner }).functions,
+    ];
+  }),
 });
 
 const textHash = ({ text }: { text: string }) => ({
@@ -63,46 +80,29 @@ const OWNED_ELSEWHERE = "\u0000";
 const ownHash = ({
   source,
   range,
-  bodies,
+  nested,
 }: {
   source: string;
   range: BodyRange;
-  bodies: BodyRange[];
+  nested: BodyRange[];
 }): { hash: string } => {
-  const inside = bodies.filter(
-    (body) =>
-      range.start <= body.start &&
-      body.end <= range.end &&
-      !(body.start === range.start && body.end === range.end),
-  );
-  const outermost = inside.filter(
-    (body) =>
-      !inside.some((other) => other !== body && other.start <= body.start && body.end <= other.end),
-  );
-  const pieces = [...outermost]
-    .sort((left, right) => left.start - right.start)
-    .reduce(
-      ({ text, cursor }, body) => ({
-        text: text + source.slice(cursor, body.start) + OWNED_ELSEWHERE,
-        cursor: body.end,
-      }),
-      { text: "", cursor: range.start },
-    );
-  return textHash({ text: pieces.text + source.slice(pieces.cursor, range.end) });
+  const ordered = [...nested].sort((left, right) => left.start - right.start);
+  const ends = [...ordered.map(({ start }) => start), range.end];
+  return textHash({
+    text: [range.start, ...ordered.map(({ end }) => end)]
+      .map((start, index) => source.slice(start, ends.at(index)))
+      .join(OWNED_ELSEWHERE),
+  });
 };
 
 const probeOf = ({ filePath, index }: { filePath: string; index: number }) =>
   `globalThis.${CALL_PROBE_NAME}?.(${JSON.stringify(filePath)},${index})`;
 
+type Insertion = { offset: number; text: string };
+
 const directiveSchema = z.object({ directive: z.string(), end: z.number() });
 
-const insertionsOf = ({
-  node,
-  probe,
-}: {
-  node: FunctionNode;
-  probe: string;
-}): Array<{ offset: number; text: string }> => {
+const insertionsOf = ({ node, probe }: { node: FunctionNode; probe: string }): Insertion[] => {
   if (node.body.type !== "BlockStatement")
     return [
       { offset: node.body.start, text: `(${probe},` },
@@ -119,6 +119,25 @@ const insertionsOf = ({
   return [{ offset: lastDirective?.end ?? node.body.start + 1, text: `;${probe};` }];
 };
 
+const withInsertions = ({
+  source,
+  insertions,
+}: {
+  source: string;
+  insertions: Insertion[];
+}): { code: string } => {
+  const ordered = [...insertions].sort((left, right) => left.offset - right.offset);
+  const offsets = ordered.map(({ offset }) => offset);
+  return {
+    code: [0, ...offsets]
+      .flatMap((start, index) => [
+        source.slice(start, offsets.at(index)),
+        ordered.at(index)?.text ?? "",
+      ])
+      .join(""),
+  };
+};
+
 export const instrumentSource = ({
   filePath,
   source,
@@ -131,19 +150,28 @@ export const instrumentSource = ({
     parsed.kind === "succeeded" && parsed.value.errors.length === 0
       ? functionNodes({ node: parsed.value.program }).functions
       : [];
-  const bodies = functions.map(({ body }) => ({ start: body.start, end: body.end }));
-  const insertions = functions
-    .flatMap((node, index) => insertionsOf({ node, probe: probeOf({ filePath, index }) }))
-    .sort((left, right) => right.offset - left.offset);
-  const code = insertions.reduce(
-    (text, { offset, text: inserted }) => text.slice(0, offset) + inserted + text.slice(offset),
-    source,
+  const bodyOf = ({ node }: { node: FunctionNode }): BodyRange => ({
+    start: node.body.start,
+    end: node.body.end,
+  });
+  const nestedBodies = Map.groupBy(functions, ({ owner }) => owner);
+  const nestedIn = ({ owner }: { owner?: FunctionNode }) =>
+    (nestedBodies.get(owner) ?? []).map(bodyOf);
+  const insertions = functions.flatMap(({ node }, index) =>
+    insertionsOf({ node, probe: probeOf({ filePath, index }) }),
   );
   return {
-    code,
+    code: withInsertions({ source, insertions }).code,
     functionMap: {
-      moduleHash: ownHash({ source, range: { start: 0, end: source.length }, bodies }).hash,
-      functionHashes: bodies.map((range) => ownHash({ source, range, bodies }).hash),
+      moduleHash: ownHash({
+        source,
+        range: { start: 0, end: source.length },
+        nested: nestedIn({}),
+      }).hash,
+      functionHashes: functions.map(
+        ({ node }) =>
+          ownHash({ source, range: bodyOf({ node }), nested: nestedIn({ owner: node }) }).hash,
+      ),
     },
   };
 };
