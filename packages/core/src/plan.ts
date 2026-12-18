@@ -105,7 +105,22 @@ export const createPlan = ({
   coverWholeFiles?: boolean;
   modeOption: ModeOption;
 }): { plan: Plan } => {
-  const { root } = repositoryRoot({ cwd });
+  const repository = attempt({ run: () => repositoryRoot({ cwd }) });
+  if (repository.kind === "failed")
+    return {
+      plan: {
+        root: path.resolve(cwd),
+        project: "",
+        mode: modeOption.mode,
+        runAll: true,
+        shouldRecord: false,
+        reason: `running all tests without recording: ${path.resolve(cwd)} is not inside a git repository`,
+        selectedTests: [],
+        skippedTests: [],
+        changedFiles: [],
+      },
+    };
+  const { root } = repository.value;
   const base = {
     root,
     project: path.relative(root, fs.realpathSync(projectRoot)),

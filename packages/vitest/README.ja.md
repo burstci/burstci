@@ -26,6 +26,7 @@ export default defineConfig({
 
 `mode` は必須です。それぞれの値の意味は [モード](../../README.ja.md#モード) を見てください。
 `vitest run` はいつも通りのままです。
+`test.projects` を使う時も、ルートの設定に入れたプラグインがその中に書いた project にも効きます。
 GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `XXX` に渡します。変数名は自由です (burstci は読みません)。
 
 ## script からモードを切り替える
