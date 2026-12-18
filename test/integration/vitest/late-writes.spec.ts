@@ -11,7 +11,7 @@ test('late', () => {
 })
 `;
 
-describe("vitest with a process that outlives the run", () => {
+describe("vitest 3.1.0 with a process that outlives the run", () => {
   const workspace = createWorkspace({ name: "vitest-late-writes", node: "oldest" });
 
   beforeAll(() => {
