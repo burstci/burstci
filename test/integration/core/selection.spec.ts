@@ -13,14 +13,16 @@ describe.each(CORE_VERSIONS)("core selection on the $name Node", ({ name, node }
 
   test("no record yet runs everything", () => {
     const { output } = runner({
-      environment: { NODE_OPTIONS: undefined, CI: undefined, GITHUB_EVENT_NAME: undefined },
+      mode: "select",
+      environment: { NODE_OPTIONS: undefined, CI: undefined },
     });
     workspace.remove({ file: ".burstci" });
     expect(output).toContain("no record yet: running all tests to record");
   });
 
-  test("CI records every test", () => {
+  test("the all mode records every test", () => {
     const { output } = runner({
+      mode: "all",
       environment: { NODE_OPTIONS: undefined, CI: "true", GITHUB_STEP_SUMMARY: session.summary },
     });
     expect(output).toContain("running all tests and recording");

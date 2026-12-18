@@ -63,7 +63,7 @@ describe.each(CORE_VERSIONS)("core functions on the $name Node", ({ name, node }
     const { output } = workspace.run({
       command: "node",
       args: ["runner.mjs"],
-      environment: { BURSTCI_MODE: mode, ...environment },
+      environment: { FIXTURE_MODE: mode, ...environment },
     });
     return { output, ...ranTests({ output }) };
   };

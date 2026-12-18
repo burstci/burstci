@@ -26,7 +26,7 @@ export const createCoreSession = ({ name, node }: { name: string; node: NodeVers
     const { output } = workspace.run({
       command: "node",
       args: ["runner.mjs", ...project],
-      environment: { BURSTCI_MODE: mode, ...environment },
+      environment: { FIXTURE_MODE: mode, ...environment },
     });
     return { output, ...ranTests({ output }) };
   };
