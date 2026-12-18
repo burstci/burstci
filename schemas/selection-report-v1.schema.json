@@ -82,9 +82,7 @@
               "const": "other"
             }
           },
-          "required": [
-            "kind"
-          ],
+          "required": ["kind"],
           "additionalProperties": false
         }
       ],
@@ -92,13 +90,7 @@
     },
     "testTool": {
       "type": "string",
-      "enum": [
-        "vitest",
-        "jest",
-        "playwright",
-        "bun",
-        "other"
-      ],
+      "enum": ["vitest", "jest", "playwright", "bun", "other"],
       "description": "The test tool whose burstci plugin wrote this report."
     },
     "project": {
@@ -107,18 +99,12 @@
     },
     "mode": {
       "type": "string",
-      "enum": [
-        "select",
-        "all"
-      ],
+      "enum": ["select", "all"],
       "description": "select runs the affected tests; all runs every test and records."
     },
     "modeSource": {
       "type": "string",
-      "enum": [
-        "option",
-        "fallback"
-      ],
+      "enum": ["option", "fallback"],
       "description": "option: the mode came from the plugin option; fallback: the option was invalid, so every test ran."
     },
     "runAll": {
@@ -151,17 +137,10 @@
           },
           "change": {
             "type": "string",
-            "enum": [
-              "added",
-              "removed",
-              "modified"
-            ]
+            "enum": ["added", "removed", "modified"]
           }
         },
-        "required": [
-          "filePath",
-          "change"
-        ],
+        "required": ["filePath", "change"],
         "additionalProperties": false
       },
       "description": "Files whose content differs between the record and this checkout, compared by git blob hash."
@@ -219,12 +198,7 @@
             "description": "The reason as printed in the log: reasonKind:reasonSubject."
           }
         },
-        "required": [
-          "testFile",
-          "reasonKind",
-          "reasonSubject",
-          "reason"
-        ],
+        "required": ["testFile", "reasonKind", "reasonSubject", "reason"],
         "additionalProperties": false
       },
       "description": "Each test file that ran, with the first reason found for it."
