@@ -86,13 +86,13 @@ const setUp = async ({
 }: {
   root: string;
   record: boolean;
-  mode: Mode | undefined;
+  mode: string | undefined;
 }): Promise<{ plan: Plan }> => {
   const created = createPlan({
     cwd: root,
     projectRoot: root,
     coverWholeFiles: true,
-    configuredMode: mode,
+    mode,
   }).plan;
   const plan = { ...created, shouldRecord: created.shouldRecord && record };
   reportPlan({ plan });
@@ -147,12 +147,17 @@ const resolvedConfigSchema = z.object({
   configFileDependencies: z.array(z.string()).default([]),
 });
 
-const burstci = ({ record = true, mode }: { record?: boolean; mode?: Mode } = {}): Plugin => ({
+const optionsSchema = z
+  .object({ record: z.boolean().default(true), mode: z.string().optional() })
+  .default({ record: true });
+
+const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
   name: "burstci",
   config: async (config) => {
     const userConfig = userConfigSchema.parse(config);
     state.openProjects += 1;
     const root = path.resolve(userConfig.root ?? process.cwd());
+    const { record, mode } = optionsSchema.parse(options);
     state.setup ??= setUp({ root, record, mode });
     const { plan } = await state.setup;
     return testConfig({ plan, root, userTest: userConfig.test });

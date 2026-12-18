@@ -20,18 +20,17 @@ import burstci from "@burstci/vitest";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [burstci()],
+  plugins: [burstci({ mode: process.env.TEST_MODE === "all" ? "all" : "select" })],
 });
 ```
 
+`mode` is required; see [Mode](../../README.md#mode) for what each value does.
 Keep running `vitest run` as before.
-On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept.
+On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `TEST_MODE`.
 
-## Mode
+## Switching the mode from scripts
 
-`burstci({ mode: "select" })` or `burstci({ mode: "all" })` fixes the mode in the config instead of deciding it from the environment.
-`BURSTCI_MODE` (set by burstci/setup on CI) still wins over the config.
-To switch between the two from scripts, read Vitest's own `--mode`:
+Vitest's own `--mode` can choose it instead of an environment variable:
 
 ```ts
 export default defineConfig(({ mode }) => ({

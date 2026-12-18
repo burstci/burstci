@@ -29,10 +29,12 @@ export const planForRun = ({
   cwd,
   identity,
   coverWholeFiles,
+  mode,
 }: {
   cwd: string;
   identity: string;
   coverWholeFiles: boolean;
+  mode: string | undefined;
 }): { plan: Plan; isFirstFile: boolean; runDirectory: string } => {
   const { directory } = projectDirectory({ cwd });
   const runDirectory = path.join(directory, identity);
@@ -41,7 +43,7 @@ export const planForRun = ({
     ? parseJson({ text: fs.readFileSync(file, "utf8"), schema: planSchema }).value
     : undefined;
   if (stored) return { plan: stored, isFirstFile: false, runDirectory };
-  const { plan } = createPlan({ cwd, projectRoot: cwd, coverWholeFiles });
+  const { plan } = createPlan({ cwd, projectRoot: cwd, coverWholeFiles, mode });
   guarded({
     label: `writing ${file}`,
     run: () => {

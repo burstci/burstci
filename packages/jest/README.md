@@ -16,14 +16,19 @@ Jest 27 to 30 and Node 22.12 or later are supported.
 
 ```js
 // jest.config.js
-module.exports = require("@burstci/jest")({
-  // your config
-});
+module.exports = require("@burstci/jest")(
+  {
+    // your config
+  },
+  { mode: process.env.TEST_MODE === "all" ? "all" : "select" },
+);
 ```
 
-A function that returns your config also works: `require("@burstci/jest")(async () => ({ ... }))`.
+`mode` is required; see [Mode](../../README.md#mode) for what each value does.
+
+A function that returns your config also works: `require("@burstci/jest")(async () => ({ ... }), { mode })`.
 Keep running `jest` as before.
-On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept.
+On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `TEST_MODE`.
 
 ## Known limitations
 

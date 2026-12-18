@@ -25,21 +25,35 @@ CLI を包むのではなくテストツールのプラグインなので、設�
 
 どのパッケージも Node 22.12 以降が要ります。
 
+## モード
+
+どのプラグインも `mode` を必ず受け取ります。
+
+- `"all"` は全部のテストを流し、それぞれが読んだ物を記録します。
+- `"select"` は記録の後の変更に関係するテストだけを流します。
+
+burstci はこれを環境変数から決めないので、決め方を設定に書きます。例:
+
+```ts
+burstci({ mode: process.env.TEST_MODE === "all" ? "all" : "select" });
+```
+
+値が無い・違う時は、全部のテストを流して理由を表示します。
+
 ## GitHub Actions
 
 テストを流す step の前に [burstci/setup](https://github.com/burstci/setup) を足すと、記録が GitHub Actions のキャッシュに残ります。
+output の `mode` は PR と merge queue で `select`、それ以外で `all` です。設定が読む名前でテストに渡します。
 
 ```yaml
 steps:
   - uses: actions/checkout@v7
-  - uses: burstci/setup@v1
+  - id: burstci
+    uses: burstci/setup@v1
+  - run: npm test
+    env:
+      TEST_MODE: ${{ steps.burstci.outputs.mode }}
 ```
-
-## 設定
-
-| 環境変数       | 値              | 既定                                                                                                                                                |
-| -------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BURSTCI_MODE` | `select`・`all` | GitHub Actions の PR と merge queue は `select`、それ以外の CI は `all`、手元は `select`。Vitest のプラグインの `mode` を指定するとこの既定より優先 |
 
 ## しくみ
 

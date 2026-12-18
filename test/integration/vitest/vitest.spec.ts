@@ -16,7 +16,7 @@ test('signal', () => { execFileSync('env', ['-u', 'BURSTCI_RECORDING_DIRECTORY',
 `;
 const PROJECTS_CONFIG = `import { defineConfig } from 'vitest/config'
 import burstci from '@burstci/vitest'
-const project = (name: string, include: string[]) => ({ plugins: [burstci()], test: { name, include, setupFiles: ['test/setup.ts'] } })
+const project = (name: string, include: string[]) => ({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { name, include, setupFiles: ['test/setup.ts'] } })
 export default defineConfig({ test: { projects: [project('first', ['test/a.test.ts']), project('second', ['test/b.test.ts', 'test/c.test.ts'])] } })
 `;
 
@@ -113,29 +113,29 @@ describe.each(VITEST_VERSIONS)("vitest $version", ({ version, node }) => {
   test.each<{ title: string; mode?: string; environment: Record<string, string>; tests: string[] }>(
     [
       {
-        title: "outside CI the mode is select",
-        environment: { CI: "", GITHUB_EVENT_NAME: "" },
+        title: "CI does not change the mode",
+        mode: "select",
+        environment: { CI: "true", GITHUB_EVENT_NAME: "push", BURSTCI_MODE: "all" },
         tests: [],
       },
       {
-        title: "CI on push records every test",
-        environment: { CI: "true", GITHUB_EVENT_NAME: "push" },
+        title: "a missing mode runs every test",
+        environment: {},
         tests: ALL,
       },
       {
-        title: "CI on a pull request selects",
-        environment: { CI: "true", GITHUB_EVENT_NAME: "pull_request" },
-        tests: [],
-      },
-      {
-        title: "an unknown BURSTCI_MODE is ignored",
+        title: "an unknown mode runs every test",
         mode: "sometimes",
-        environment: { CI: "true", GITHUB_EVENT_NAME: "pull_request" },
-        tests: [],
+        environment: {},
+        tests: ALL,
       },
     ],
   )("$title", ({ mode, environment, tests }) => {
     expect(run({ mode, environment }).tests).toEqual(tests);
+  });
+
+  test("a missing mode says why every test runs", () => {
+    expect(run({}).output).toContain('mode must be "select" or "all"');
   });
 
   test("a broken record runs everything", () => {

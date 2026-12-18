@@ -25,26 +25,40 @@ Pick the package for your test tool and follow its setup guide.
 
 All packages need Node 22.12 or later.
 
+## Mode
+
+Every plugin takes a required `mode`:
+
+- `"all"` runs every test and records what each one read.
+- `"select"` runs only the tests affected by the change since the record.
+
+burstci reads no environment variable to decide it, so write the rule in your config, for example:
+
+```ts
+burstci({ mode: process.env.TEST_MODE === "all" ? "all" : "select" });
+```
+
+A missing or unknown value runs every test and prints why.
+
 ## GitHub Actions
 
 Add [burstci/setup](https://github.com/burstci/setup) before the step that runs your tests, so records are kept in the GitHub Actions cache.
+Its `mode` output is `select` on pull requests and merge queues and `all` otherwise; pass it to your tests under a name your config reads.
 
 ```yaml
 steps:
   - uses: actions/checkout@v7
-  - uses: burstci/setup@v1
+  - id: burstci
+    uses: burstci/setup@v1
+  - run: npm test
+    env:
+      TEST_MODE: ${{ steps.burstci.outputs.mode }}
 ```
-
-## Configuration
-
-| Environment variable | Values          | Default                                                                                                                                                           |
-| -------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BURSTCI_MODE`       | `select`, `all` | `select` for pull requests and merge queues on GitHub Actions, `all` for other CI runs, `select` locally; the Vitest plugin's `mode` option replaces this default |
 
 ## How it works
 
-1. **`all`** (for example a push to main): every test runs, and burstci records the files each test file read, the paths it checked, and the directories it listed, together with the blob hash of every file in the commit.
-2. **`select`** (a pull request or your machine): burstci compares the recorded blob hashes with the current ones and runs the tests that read a changed file, plus new tests.
+1. **`all`** (for example on a push to main): every test runs, and burstci records the files each test file read, the paths it checked, and the directories it listed, together with the blob hash of every file in the commit.
+2. **`select`** (for example on a pull request or your machine): burstci compares the recorded blob hashes with the current ones and runs the tests that read a changed file, plus new tests.
 3. **Function-level selection**: with bun, and with Node 22.15 or later for files loaded through Node's own module loader, burstci adds a call probe to each function while recording and keeps a hash of each function body and of the code outside them. When a file changed only inside function bodies, a test that loaded the file runs only if it called one of those functions. A change outside function bodies, a test that started a child process or worker, or a file the test also read with `fs` falls back to the whole file. bun runs test files in one process, so a test also counts the calls made by the test files that ran before it.
 4. **When `select` cannot trace the dependencies**: changes that are hard to judge (a test tool config, a CI workflow, a file only the main process reads, a lockfile other than pnpm's) and a missing record run every test. Records committed to git are ignored, so a pull request cannot bring its own record. A bun test that started a subprocess or worker always runs, because burstci cannot record inside it.
 5. **Checking `select` on every `all` run**: before saving the new record, burstci works out which tests `select` would have picked from the previous record and checks that every failed test file is among them. The result and running totals (runs checked, runs with failures, missed test files) go to the log and the GitHub step summary, and a miss also shows a warning. Vitest 3.0 does not report failed tests to plugins, so the check is skipped there.

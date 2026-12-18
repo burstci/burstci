@@ -108,7 +108,7 @@ module.exports = burstci(defineConfig({
   reporter: 'list',
   use: { baseURL: 'http://127.0.0.1:4571', launchOptions: ${launchOptions().options} },
   webServer: { command: 'node server.js', url: 'http://127.0.0.1:4571/maps.html', reuseExistingServer: false },
-}));
+}), { mode: process.env.FIXTURE_MODE });
 `,
 });
 
