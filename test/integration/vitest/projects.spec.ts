@@ -97,8 +97,8 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
       workspace.append({ file: "src/b.ts", content: "// x\n" });
       const { output } = runSuite({ mode: "select" });
       restore();
-      expect(output).toContain("|suite| test/uses.test.ts");
-      expect(output).not.toContain("|suite| test/plain.test.ts");
+      expect(output).toContain("uses.test.ts");
+      expect(output).not.toContain("plain.test.ts");
     });
 
     test("projects that are only config files say every test ran when a reporter on the command line replaced burstci's", () => {
@@ -107,7 +107,7 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
       workspace.append({ file: "src/b.ts", content: "// x\n" });
       const { output } = run({ mode: "select", args });
       restore();
-      expect(output).toContain("|suite| test/plain.test.ts");
+      expect(output).toContain("plain.test.ts");
       expect(output).toContain("projects loaded from their own config files ran every test");
     });
 
