@@ -34,7 +34,7 @@ describe("bun coverage", () => {
     const { output, status } = workspace.run({
       command: "bun",
       args: ["test", "--isolate", ...(coverage ? ["--coverage"] : [])],
-      environment: { BURSTCI_MODE: mode },
+      environment: { FIXTURE_MODE: mode },
     });
     return {
       output,
@@ -60,8 +60,10 @@ describe("bun coverage", () => {
         "src/data.json": '{"x":1}\n',
         "src/ignored.ts": "export const first = () => 1\nexport const second = () => 2\n",
         ...TESTS,
+        "burstci.ts":
+          'import burstci from "@burstci/bun";\nawait burstci({ mode: process.env.FIXTURE_MODE });\n',
         "bunfig.toml":
-          '[test]\npreload = ["@burstci/bun"]\ncoverageThreshold = 1.0\ncoverageSkipTestFiles = true\ncoveragePathIgnorePatterns = ["src/ignored.ts"]\n',
+          '[test]\npreload = ["./burstci.ts"]\ncoverageThreshold = 1.0\ncoverageSkipTestFiles = true\ncoveragePathIgnorePatterns = ["src/ignored.ts"]\n',
         ".gitignore": "node_modules/\n.burstci/\ncoverage/\n",
       },
     });
