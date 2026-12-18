@@ -49,5 +49,5 @@ export const runPlaywright = ({
   workspace.run({
     command: "npx",
     args: ["playwright", "test", ...args],
-    environment: { BURSTCI_MODE: mode, ...environment },
+    environment: { FIXTURE_MODE: mode, ...environment },
   });

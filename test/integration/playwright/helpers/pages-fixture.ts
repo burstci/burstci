@@ -73,7 +73,7 @@ module.exports = burstci(defineConfig({
   use: { baseURL: 'http://127.0.0.1:4570', launchOptions: ${launchOptions().options} },
   webServer: { command: 'node server.js', url: 'http://127.0.0.1:4570/a.html', reuseExistingServer: false },
   projects: [{ name: 'setup', testMatch: /setup\\.spec\\.js/ }, { name: 'main', testIgnore: /(setup|users[a-z]+)\\.spec\\.js/, dependencies: ['setup'] }, { name: 'users', testMatch: /users[a-z]+\\.spec\\.js/ }],
-}));
+}), { mode: process.env.FIXTURE_MODE });
 `,
 });
 
