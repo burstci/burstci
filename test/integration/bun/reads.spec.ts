@@ -8,7 +8,7 @@ describe("bun reads and failures", () => {
     const { output } = workspace.run({
       command: "bun",
       args: ["test"],
-      environment: { BURSTCI_MODE: mode, FIXTURE_FAILURE: failure },
+      environment: { FIXTURE_MODE: mode, FIXTURE_FAILURE: failure },
     });
     return [...output.matchAll(SUMMARY_LINE)].map((match) => match[1]).join(" ");
   };
@@ -24,7 +24,9 @@ describe("bun reads and failures", () => {
     workspace.write({
       files: {
         "package.json": '{ "name": "fixture", "private": true, "type": "module" }\n',
-        "bunfig.toml": '[test]\npreload = ["@burstci/bun"]\n',
+        "burstci.ts":
+          'import burstci from "@burstci/bun";\nawait burstci({ mode: process.env.FIXTURE_MODE });\n',
+        "bunfig.toml": '[test]\npreload = ["./burstci.ts"]\n',
         ".gitignore": "node_modules/\n.burstci/\ndist/\n",
         "dist/built.txt": "built\n",
         "src/built.ts": "export const built = 1\n",

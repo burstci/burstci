@@ -24,7 +24,7 @@ describe("bun", () => {
     const { output } = workspace.run({
       command: "bun",
       args: ["test", ...(isolate ? ["--isolate"] : []), ...testFiles],
-      environment: { BURSTCI_MODE: mode },
+      environment: { FIXTURE_MODE: mode },
     });
     return {
       output,
@@ -76,7 +76,9 @@ export const b = () => fs.readFileSync(new URL('./data.json', import.meta.url), 
           "import { test, expect } from 'bun:test'\nimport { b } from '../src/b'\ntest('b', () => expect(b()).toBeGreaterThan(0))\n",
         "test/c.test.ts":
           "import { test, expect } from 'bun:test'\nimport { a } from '../src/a'\ntest('c', async () => { const m = await import('../src/b'); expect(a() + m.b()).toBeGreaterThan(1) })\n",
-        "bunfig.toml": '[test]\npreload = ["@burstci/bun"]\n',
+        "burstci.ts":
+          'import burstci from "@burstci/bun";\nawait burstci({ mode: process.env.FIXTURE_MODE });\n',
+        "bunfig.toml": '[test]\npreload = ["./burstci.ts"]\n',
         ".gitignore": "node_modules/\n.burstci/\n",
       },
     });

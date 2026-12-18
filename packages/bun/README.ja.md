@@ -14,14 +14,23 @@ bun 1.2.22〜1.4 に対応しています。
 
 ## 設定
 
+```ts
+// burstci.ts
+import burstci from "@burstci/bun";
+
+await burstci({ mode: process.env.XXX === "all" ? "all" : "select" });
+```
+
 ```toml
 # bunfig.toml
 [test]
-preload = ["@burstci/bun"]
+preload = ["./burstci.ts"]
 ```
 
+`mode` は必須です。それぞれの値の意味は [モード](../../README.ja.md#モード) を見てください。
+
 `bun test` はいつも通りのままです。
-GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足します。
+GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `XXX` に渡します。変数名は自由です (burstci は読みません)。
 
 ## 絞り込み
 

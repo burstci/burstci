@@ -1,7 +1,7 @@
 {
   "name": "@burstci/bun",
   "version": "0.0.0",
-  "description": "bun test integration: add one preload line to bunfig.toml to run only the tests related to your changes",
+  "description": "bun test integration: call it from a bunfig.toml preload to run only the tests related to your changes",
   "type": "module",
   "exports": {
     ".": "./dist/preload.js"
