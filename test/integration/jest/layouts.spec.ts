@@ -71,6 +71,8 @@ exports.b = () => fs.readFileSync(path.join(__dirname, 'data.json'), 'utf8').len
         "config/runner.config.js":
           "module.exports = require('@burstci/jest')({ rootDir: '..', runner: '<rootDir>/runner.js' }, { mode: process.env.FIXTURE_MODE })\n",
         "runner.js": RUNNER,
+        "config/mixed.config.js":
+          "module.exports = require('@burstci/jest')({ rootDir: '..', projects: [{ rootDir: '.', testMatch: ['<rootDir>/test/a.test.js'] }, { rootDir: '.', testMatch: ['<rootDir>/test/b.test.js'], runner: '<rootDir>/runner.js' }] }, { mode: process.env.FIXTURE_MODE })\n",
         "config/jest.config.mjs":
           "import burstci from '@burstci/jest'\nexport default burstci({ rootDir: '..', projects: [{ displayName: 'one', rootDir: '.', testMatch: ['<rootDir>/test/a.test.js'] }, '<rootDir>/extra'] }, { mode: process.env.FIXTURE_MODE })\n",
         "extra/jest.config.js": "module.exports = { testMatch: ['<rootDir>/*.check.js'] }\n",
@@ -108,6 +110,12 @@ exports.b = () => fs.readFileSync(path.join(__dirname, 'data.json'), 'utf8').len
   test("a custom runner that skips the test environment says nothing was recorded", () => {
     const { output } = run({ mode: "all", config: "config/runner.config.js" });
     expect(output).toContain("no test file was recorded");
+  });
+
+  test("tests that ran without being recorded are counted", () => {
+    const { output } = run({ mode: "all", config: "config/mixed.config.js" });
+    expect(output).toContain("recorded dependencies of 1 test files");
+    expect(output).toContain("1 test files ran without being recorded");
   });
 
   test("outside a git repository every test runs without a record", () => {

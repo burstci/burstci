@@ -65,7 +65,7 @@ const finish = () => {
     label: "saving the record",
     run: () => {
       const { modules } = finishedTestModules({ vitest: state.vitest });
-      const { filePath, testCount } = finishRecording({
+      const { filePath, testCount, unrecordedCount } = finishRecording({
         root: plan.root,
         project: plan.project,
         recordingDirectory,
@@ -77,7 +77,9 @@ const finish = () => {
         ),
         extraGlobalFiles: [...state.configDependencies],
       });
-      process.stdout.write(recordedMessage({ root: plan.root, filePath, testCount }).message);
+      process.stdout.write(
+        recordedMessage({ root: plan.root, filePath, testCount, unrecordedCount }).message,
+      );
     },
     fallback: undefined,
   });

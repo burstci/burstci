@@ -47,16 +47,16 @@ const recordingTransform = <Result>({
   const tests = [saved, target].filter((test): test is string => test !== undefined);
   transformEnvironment.write({ values: { BURSTCI_CURRENT_TESTS: tests.join("\n") } });
   const dependencies = new Set<string>();
-  const environment = {
+  const recorder = {
     record: ({ entry }: { entry: string }) => {
       dependencies.add(entry);
     },
   };
-  activate({ environment });
+  activate({ recorder });
   return withCleanup({
     run,
     cleanup: () => {
-      deactivate({ environment });
+      deactivate({ recorder });
       transformEnvironment.write({ values: { BURSTCI_CURRENT_TESTS: saved } });
       writeRecording({ testPath: target, dependencies });
     },

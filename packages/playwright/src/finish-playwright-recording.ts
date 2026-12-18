@@ -92,7 +92,7 @@ export const finishPlaywrightRecording = ({
     collected,
     root: state.root,
   });
-  const { filePath, testCount } = finishRecording({
+  const { filePath, testCount, unrecordedCount } = finishRecording({
     root: state.root,
     project: state.project,
     recordingDirectory,
@@ -104,5 +104,7 @@ export const finishPlaywrightRecording = ({
     durationsMs,
     extraGlobalFiles: unread,
   });
-  process.stdout.write(recordedMessage({ root: state.root, filePath, testCount }).message);
+  process.stdout.write(
+    recordedMessage({ root: state.root, filePath, testCount, unrecordedCount }).message,
+  );
 };

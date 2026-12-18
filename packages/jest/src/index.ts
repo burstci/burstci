@@ -10,6 +10,7 @@ import {
   reportPlan,
 } from "@burstci/core";
 import { z } from "zod";
+import { wrappedRuntime } from "./runtime-settings";
 import {
   type JestConfig,
   jestConfigSchema,
@@ -59,6 +60,9 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
     const { plan } = createPlan({ cwd: root, projectRoot: root, modeOption });
     reportPlan({ plan });
     const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
+    const projectRoot = ({ project }: { project: JestConfig }) => ({
+      rootDir: path.resolve(directory, project.rootDir ?? userConfig.rootDir ?? "."),
+    });
     const projectSettings = ({ project }: { project: JestConfig }) => ({
       ...(plan.runAll
         ? {}
@@ -72,15 +76,10 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
           }),
       ...(recording
         ? {
-            testEnvironment: path.join(__dirname, "environment.js"),
-            testEnvironmentOptions: {
-              ...project.testEnvironmentOptions,
-              burstciBaseEnvironment:
-                project.testEnvironment ?? userConfig.testEnvironment ?? "node",
-            },
+            ...wrappedRuntime({ project, rootDir: projectRoot({ project }).rootDir }),
             ...wrappedTransforms({
               transform: project.transform,
-              rootDir: path.resolve(directory, project.rootDir ?? userConfig.rootDir ?? "."),
+              rootDir: projectRoot({ project }).rootDir,
             }),
           }
         : {}),
