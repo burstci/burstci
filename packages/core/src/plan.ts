@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { coreEnvironment, modeSchema } from "./environment";
+import { modeSchema } from "./environment";
 import { attempt } from "./failure";
 import { repositoryRoot } from "./git";
 import { selectTests } from "./select/index";
@@ -24,19 +24,6 @@ export const planSchema = z.object({
 });
 
 export type Plan = z.infer<typeof planSchema>;
-
-const pullRequestEventSchema = z.enum(["pull_request", "pull_request_target", "merge_group"]);
-
-export const decideMode = ({
-  environment = process.env,
-}: {
-  environment?: Record<string, string | undefined>;
-} = {}): { mode: Mode } => {
-  const { values } = coreEnvironment.read({ environment });
-  if (values.BURSTCI_MODE) return { mode: values.BURSTCI_MODE };
-  if (pullRequestEventSchema.safeParse(values.GITHUB_EVENT_NAME).success) return { mode: "select" };
-  return { mode: values.CI ? "all" : "select" };
-};
 
 const selectFromRecord = ({
   base,
@@ -102,18 +89,27 @@ export const createPlan = ({
   cwd: string;
   projectRoot: string;
   coverWholeFiles?: boolean;
-  mode?: string;
+  mode: string | undefined;
 }): { plan: Plan } => {
   const { root } = repositoryRoot({ cwd });
   const parsedMode = modeSchema.safeParse(mode);
   const base = {
     root,
     project: path.relative(root, fs.realpathSync(projectRoot)),
-    mode: parsedMode.success ? parsedMode.data : decideMode().mode,
+    mode: parsedMode.success ? parsedMode.data : "all",
     selectedTests: [],
     skippedTests: [],
     changedFiles: [],
   };
+  if (!parsedMode.success)
+    return {
+      plan: {
+        ...base,
+        runAll: true,
+        shouldRecord: true,
+        reason: `mode must be "select" or "all" (got ${JSON.stringify(mode)}): running all tests and recording`,
+      },
+    };
   if (base.mode === "all")
     return {
       plan: {

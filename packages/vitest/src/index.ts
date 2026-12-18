@@ -6,6 +6,7 @@ import {
   finishRecording,
   guarded,
   importRecorderHere,
+  type Mode,
   type Plan,
   recordedMessage,
   recordingEnvironment,
@@ -81,11 +82,18 @@ const finish = () => {
 const setUp = async ({
   root,
   record,
+  mode,
 }: {
   root: string;
   record: boolean;
+  mode: string | undefined;
 }): Promise<{ plan: Plan }> => {
-  const created = createPlan({ cwd: root, projectRoot: root, coverWholeFiles: true }).plan;
+  const created = createPlan({
+    cwd: root,
+    projectRoot: root,
+    coverWholeFiles: true,
+    mode,
+  }).plan;
   const plan = { ...created, shouldRecord: created.shouldRecord && record };
   reportPlan({ plan });
   state.plan = plan;
@@ -139,13 +147,18 @@ const resolvedConfigSchema = z.object({
   configFileDependencies: z.array(z.string()).default([]),
 });
 
-const burstci = ({ record = true }: { record?: boolean } = {}): Plugin => ({
+const optionsSchema = z
+  .object({ record: z.boolean().default(true), mode: z.string().optional() })
+  .default({ record: true });
+
+const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
   name: "burstci",
   config: async (config) => {
     const userConfig = userConfigSchema.parse(config);
     state.openProjects += 1;
     const root = path.resolve(userConfig.root ?? process.cwd());
-    state.setup ??= setUp({ root, record });
+    const { record, mode } = optionsSchema.parse(options);
+    state.setup ??= setUp({ root, record, mode });
     const { plan } = await state.setup;
     return testConfig({ plan, root, userTest: userConfig.test });
   },
