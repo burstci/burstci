@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "formatVersion": {
+      "type": "number",
+      "const": 1,
+      "description": "Version of this report format; it changes when a field changes meaning."
+    },
+    "schema": {
+      "type": "string",
+      "description": "URL of the JSON Schema of this report."
+    },
+    "about": {
+      "type": "string",
+      "description": "What this file is and how to read it."
+    },
+    "createdAt": {
+      "type": "string",
+      "description": "When burstci wrote this report (ISO 8601)."
+    },
+    "commitSha": {
+      "type": "string",
+      "description": "The commit checked out for this test run (HEAD)."
+    },
+    "run": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "github-actions"
+            },
+            "repository": {
+              "type": "string"
+            },
+            "workflow": {
+              "type": "string"
+            },
+            "job": {
+              "type": "string"
+            },
+            "runUrl": {
+              "type": "string"
+            },
+            "runAttempt": {
+              "type": "string"
+            },
+            "eventName": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "baseRef": {
+              "type": "string"
+            },
+            "headRef": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "repository",
+            "workflow",
+            "job",
+            "runUrl",
+            "runAttempt",
+            "eventName",
+            "ref",
+            "baseRef",
+            "headRef"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "other"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Where the test run ran; on GitHub Actions, the run, job, and pull request refs."
+    },
+    "testTool": {
+      "type": "string",
+      "enum": [
+        "vitest",
+        "jest",
+        "playwright",
+        "bun",
+        "other"
+      ],
+      "description": "The test tool whose burstci plugin wrote this report."
+    },
+    "project": {
+      "type": "string",
+      "description": "Directory of the test project relative to the root; empty for the root."
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "select",
+        "all"
+      ],
+      "description": "select runs the affected tests; all runs every test and records."
+    },
+    "modeSource": {
+      "type": "string",
+      "enum": [
+        "option",
+        "fallback"
+      ],
+      "description": "option: the mode came from the plugin option; fallback: the option was invalid, so every test ran."
+    },
+    "runAll": {
+      "type": "boolean",
+      "description": "True when every test ran."
+    },
+    "shouldRecord": {
+      "type": "boolean",
+      "description": "True when this run records which files each test reads, for later selections."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why burstci ran these tests, as printed in the log."
+    },
+    "recordCommitSha": {
+      "description": "Commit of the record the selection compared against; absent without a record.",
+      "type": "string"
+    },
+    "recordCreatedAt": {
+      "description": "When that record was made (ISO 8601).",
+      "type": "string"
+    },
+    "changedFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "filePath": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "added",
+              "removed",
+              "modified"
+            ]
+          }
+        },
+        "required": [
+          "filePath",
+          "change"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Files whose content differs between the record and this checkout, compared by git blob hash."
+    },
+    "changedPackages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Packages whose locked version differs between the record and this checkout."
+    },
+    "selectedTestCount": {
+      "type": "number",
+      "description": "Number of test files that ran."
+    },
+    "skippedTestCount": {
+      "type": "number",
+      "description": "Number of test files that did not run."
+    },
+    "selectedTests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "testFile": {
+            "type": "string",
+            "description": "Path of the test file relative to the root."
+          },
+          "reasonKind": {
+            "type": "string",
+            "enum": [
+              "self",
+              "new",
+              "previous-failure",
+              "subprocess",
+              "config",
+              "tsconfig",
+              "read",
+              "function",
+              "generated",
+              "owner",
+              "exists",
+              "list",
+              "package",
+              "resolve"
+            ],
+            "description": "The kind of reason; see reasonKinds."
+          },
+          "reasonSubject": {
+            "type": "string",
+            "description": "What the reason points at: a changed file, function, directory, or package."
+          },
+          "reason": {
+            "type": "string",
+            "description": "The reason as printed in the log: reasonKind:reasonSubject."
+          }
+        },
+        "required": [
+          "testFile",
+          "reasonKind",
+          "reasonSubject",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Each test file that ran, with the first reason found for it."
+    },
+    "skippedTests": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Test files that did not run."
+    },
+    "skippedTestsBecause": {
+      "type": "string",
+      "description": "Why every skipped test was skipped."
+    },
+    "reasonKinds": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "self",
+          "new",
+          "previous-failure",
+          "subprocess",
+          "config",
+          "tsconfig",
+          "read",
+          "function",
+          "generated",
+          "owner",
+          "exists",
+          "list",
+          "package",
+          "resolve"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string"
+      },
+      "required": [
+        "self",
+        "new",
+        "previous-failure",
+        "subprocess",
+        "config",
+        "tsconfig",
+        "read",
+        "function",
+        "generated",
+        "owner",
+        "exists",
+        "list",
+        "package",
+        "resolve"
+      ],
+      "description": "What each reasonKind means."
+    }
+  },
+  "required": [
+    "formatVersion",
+    "schema",
+    "about",
+    "createdAt",
+    "commitSha",
+    "run",
+    "testTool",
+    "project",
+    "mode",
+    "modeSource",
+    "runAll",
+    "shouldRecord",
+    "reason",
+    "changedFiles",
+    "changedPackages",
+    "selectedTestCount",
+    "skippedTestCount",
+    "selectedTests",
+    "skippedTests",
+    "skippedTestsBecause",
+    "reasonKinds"
+  ],
+  "additionalProperties": false
+}

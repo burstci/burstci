@@ -5,6 +5,7 @@ import { modeSchema } from "./environment";
 import { attempt } from "./failure";
 import { repositoryRoot } from "./git";
 import { selectTests } from "./select/index";
+import { packageChanges } from "./select/rules";
 import { takeSnapshot } from "./snapshot";
 import { loadLatestRecord } from "./store/index";
 
@@ -24,17 +25,26 @@ export const modeOptionSchema = z
     };
   });
 
+const fileChangeSchema = z.object({
+  filePath: z.string(),
+  change: z.enum(["added", "removed", "modified"]),
+});
+
 export const planSchema = z.object({
   root: z.string(),
   project: z.string(),
   mode: modeSchema,
+  modeSource: z.enum(["option", "fallback"]),
   runAll: z.boolean(),
   shouldRecord: z.boolean(),
   reason: z.string(),
   selectedTests: z.array(z.tuple([z.string(), z.string()])),
   skippedTests: z.array(z.string()),
   changedFiles: z.array(z.string()),
+  fileChanges: z.array(fileChangeSchema),
+  changedPackages: z.array(z.string()),
   recordCommitSha: z.string().optional(),
+  recordCreatedAt: z.string().optional(),
 });
 
 export type Plan = z.infer<typeof planSchema>;
@@ -57,20 +67,37 @@ const selectFromRecord = ({
       },
     };
   const { record } = loaded;
+  const { snapshot } = takeSnapshot({ root: base.root });
   const { selection } = selectTests({
     record,
-    snapshot: takeSnapshot({ root: base.root }).snapshot,
+    snapshot,
     root: base.root,
     coverWholeFiles,
   });
   const changedFiles = [...selection.changedFiles].sort();
   const recordCommitSha = record.commitSha;
+  const changes = {
+    changedFiles,
+    fileChanges: changedFiles.map((filePath) => ({
+      filePath,
+      change: !Object.hasOwn(record.tree, filePath)
+        ? ("added" as const)
+        : snapshot.tree.has(filePath)
+          ? ("modified" as const)
+          : ("removed" as const),
+    })),
+    changedPackages: [
+      ...packageChanges({ changedFiles: selection.changedFiles, record, snapshot })
+        .changedPackageNames,
+    ].sort(),
+    recordCommitSha,
+    recordCreatedAt: record.createdAt,
+  };
   if (selection.runAll)
     return {
       plan: {
         ...base,
-        changedFiles,
-        recordCommitSha,
+        ...changes,
         runAll: true,
         shouldRecord: true,
         reason: `running all tests: ${selection.reason}`,
@@ -81,8 +108,7 @@ const selectFromRecord = ({
   return {
     plan: {
       ...base,
-      changedFiles,
-      recordCommitSha,
+      ...changes,
       runAll: false,
       shouldRecord: false,
       selectedTests: [...selection.tests].filter(([testFile]) => inProject(testFile)),
@@ -110,9 +136,12 @@ export const createPlan = ({
     root,
     project: path.relative(root, fs.realpathSync(projectRoot)),
     mode: modeOption.mode,
+    modeSource: modeOption.problem ? ("fallback" as const) : ("option" as const),
     selectedTests: [],
     skippedTests: [],
     changedFiles: [],
+    fileChanges: [],
+    changedPackages: [],
   };
   if (modeOption.problem)
     return {
