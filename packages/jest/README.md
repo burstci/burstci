@@ -33,3 +33,7 @@ On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before 
 ## Known limitations
 
 - Passing `--reporters` on the CLI removes the burstci reporter, so the record cannot be saved (selection still works).
+
+## Selection report
+
+Each run writes why each test file ran or was skipped to `.burstci/last-selection.json`; see [Selection report](../../README.md#selection-report).

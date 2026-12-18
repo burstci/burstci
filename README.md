@@ -57,6 +57,70 @@ steps:
       XXX: ${{ steps.burstci.outputs.mode }}
 ```
 
+## Selection report
+
+Every run, `select` or `all`, writes why each test file ran or was skipped to `.burstci/last-selection.json` (`last-selection-<project>.json` for a project in a subdirectory) and prints the path at the end of the burstci lines.
+The format is described by [schemas/selection-report-v1.schema.json](schemas/selection-report-v1.schema.json), and the file itself carries `about` (how to read it) and `reasonKinds` (what each reason means), so it can be read without these docs.
+
+```json
+{
+  "formatVersion": 1,
+  "commitSha": "4be1…",
+  "run": {
+    "kind": "github-actions",
+    "runUrl": "https://github.com/example/shop/actions/runs/42",
+    "eventName": "pull_request",
+    "baseRef": "main"
+  },
+  "testTool": "vitest",
+  "mode": "select",
+  "modeSource": "option",
+  "runAll": false,
+  "recordCommitSha": "9c0d…",
+  "changedFiles": [{ "filePath": "src/cart.ts", "change": "modified" }],
+  "selectedTestCount": 1,
+  "skippedTestCount": 41,
+  "selectedTests": [
+    {
+      "testFile": "test/cart.test.ts",
+      "reasonKind": "function",
+      "reasonSubject": "src/cart.ts#3",
+      "reason": "function:src/cart.ts#3"
+    }
+  ],
+  "skippedTests": ["test/user.test.ts"]
+}
+```
+
+| Field                                | Meaning                                                                                             |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `commitSha`, `run`                   | The commit tested and, on GitHub Actions, the run URL, job, event, and refs.                        |
+| `testTool`                           | The plugin that wrote the report.                                                                   |
+| `mode`, `modeSource`                 | The mode, and whether it came from the option or fell back to `all` because the option was invalid. |
+| `runAll`, `reason`                   | Whether every test ran, and why, as printed in the log.                                             |
+| `recordCommitSha`, `recordCreatedAt` | The record the selection compared against.                                                          |
+| `changedFiles`                       | Files whose git blob hash differs from the record: `added`, `removed`, or `modified`.               |
+| `changedPackages`                    | Packages whose locked version differs from the record.                                              |
+| `selectedTests`                      | Each test file that ran, with `reasonKind` and what it points at (`reasonSubject`).                 |
+| `skippedTests`                       | Test files that did not run, because nothing they used in the recorded run changed.                 |
+
+On GitHub Actions the report is also printed in the job log, folded in a `burstci selection report` group on one line that starts with `burstci-selection-report:`, and the step summary gets the selected tests with their reasons and the report JSON.
+The run page of a public repository, step summary included, opens without signing in, so a link to the run is enough for an AI to read it; downloading job logs through the API needs a token.
+
+To check a selection, compare it with a run of every test on the same commit: a skipped test that fails there is a missed test, and a selected test whose reason does not hold is extra work.
+For example, give an AI the run link and ask: "Read the burstci selection report in this run. List skipped tests that could be affected by the changed files, and selected tests whose reason looks wrong."
+
+To keep the file after the job, upload it:
+
+```yaml
+- uses: actions/upload-artifact@v7
+  if: always()
+  with:
+    name: burstci-selection
+    path: .burstci/last-selection*.json
+    include-hidden-files: true
+```
+
 ## How it works
 
 1. **`all`** (for example on a push to main): every test runs, and burstci records the files each test file read, the paths it checked, and the directories it listed, together with the blob hash of every file in the commit.

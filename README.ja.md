@@ -57,6 +57,70 @@ steps:
       XXX: ${{ steps.burstci.outputs.mode }}
 ```
 
+## 選んだ理由の記録
+
+`select` でも `all` でも、毎回のテストで、各テストを流した理由と流さなかったテストを `.burstci/last-selection.json` (サブディレクトリのプロジェクトは `last-selection-<project>.json`) に書き、burstci の出力の最後にそのパスを出します。
+形は [schemas/selection-report-v1.schema.json](schemas/selection-report-v1.schema.json) にあり、ファイル自体にも読み方 (`about`) と理由の種類の説明 (`reasonKinds`) が入るので、この説明が無くても読めます。
+
+```json
+{
+  "formatVersion": 1,
+  "commitSha": "4be1…",
+  "run": {
+    "kind": "github-actions",
+    "runUrl": "https://github.com/example/shop/actions/runs/42",
+    "eventName": "pull_request",
+    "baseRef": "main"
+  },
+  "testTool": "vitest",
+  "mode": "select",
+  "modeSource": "option",
+  "runAll": false,
+  "recordCommitSha": "9c0d…",
+  "changedFiles": [{ "filePath": "src/cart.ts", "change": "modified" }],
+  "selectedTestCount": 1,
+  "skippedTestCount": 41,
+  "selectedTests": [
+    {
+      "testFile": "test/cart.test.ts",
+      "reasonKind": "function",
+      "reasonSubject": "src/cart.ts#3",
+      "reason": "function:src/cart.ts#3"
+    }
+  ],
+  "skippedTests": ["test/user.test.ts"]
+}
+```
+
+| 項目                                 | 意味                                                                       |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| `commitSha`, `run`                   | テストした commit と、GitHub Actions では run の URL・job・イベント・ref。 |
+| `testTool`                           | 書いたプラグイン。                                                         |
+| `mode`, `modeSource`                 | モードと、それが option から来たか、option が不正で `all` に戻したか。     |
+| `runAll`, `reason`                   | 全件を流したかと、その理由 (ログに出る文)。                                |
+| `recordCommitSha`, `recordCreatedAt` | 比べた記録。                                                               |
+| `changedFiles`                       | git の blob hash が記録と違うファイル。`added`・`removed`・`modified`。    |
+| `changedPackages`                    | lockfile の版が記録と違うパッケージ。                                      |
+| `selectedTests`                      | 流したテストごとに、理由の種類 (`reasonKind`) と指す先 (`reasonSubject`)。 |
+| `skippedTests`                       | 記録した回に使ったものが何も変わらず、流さなかったテスト。                 |
+
+GitHub Actions では、job のログにも `burstci selection report` の畳んだ group で、`burstci-selection-report:` で始まる 1 行の JSON を出し、step summary に選んだテストと理由の表と JSON を足します。
+公開 repo の run の頁は step summary も含めログインなしで開けるので、run のリンクを渡すだけで AI が読めます。API で job のログを落とすにはトークンが要ります。
+
+選び方を確かめるには、同じ commit で全件を流した結果と比べます。流さなかったテストがそこで落ちれば見落とし、理由が当てはまらないのに流したテストは無駄です。
+たとえば AI に run のリンクを渡して「この run の burstci の選択の記録を読み、変わったファイルの影響を受けそうなのに流さなかったテストと、理由がおかしい流したテストを挙げて」と頼みます。
+
+job の後にファイルを残すには upload します。
+
+```yaml
+- uses: actions/upload-artifact@v7
+  if: always()
+  with:
+    name: burstci-selection
+    path: .burstci/last-selection*.json
+    include-hidden-files: true
+```
+
 ## しくみ
 
 1. **`all`** (main への push など): 全部のテストを流しながら、テストファイルごとに読んだファイル・有無を確かめたパス・一覧を取ったフォルダを、その commit の全ファイルの blob hash と一緒に残します。

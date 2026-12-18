@@ -33,3 +33,7 @@ GitHub Actions では、記録を残すためにテストの step の前に [bur
 ## 分かっている制約
 
 - CLI に `--reporters` を渡すと burstci の reporter が外れ、記録が残りません (選ぶ方は動きます)。
+
+## 選んだ理由の記録
+
+毎回、各テストを流した理由と流さなかったテストを `.burstci/last-selection.json` に書きます。[選んだ理由の記録](../../README.ja.md#選んだ理由の記録) を見てください。
