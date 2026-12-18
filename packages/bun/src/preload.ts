@@ -1,6 +1,13 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { attempt, defineEnvironment, guarded, type Mode, reportPlan } from "@burstci/core";
+import {
+  attempt,
+  defineEnvironment,
+  guarded,
+  type Mode,
+  modeOptionSchema,
+  reportPlan,
+} from "@burstci/core";
 import { z } from "zod";
 import { commandLine, runIdentity, runsFilesSeparately, runsSomeTests } from "./command-line";
 import { coverageRequested, createCoverageScope } from "./coverage-scope";
@@ -17,10 +24,10 @@ const BUN_TEST_IMPORT = /(from\s*)["']bun:test["']/g;
 const SKIPPED_TEST_STUB = `import { test } from "bun:test";\ntest.skip("burstci: skipped because nothing it reads changed", () => {});\n`;
 
 const bunEnvironment = defineEnvironment({
-  shape: { BURSTCI_BUN_REPORTED: z.string().optional() },
+  shape: { BURSTCI_BUN_REPORTED: z.literal("1").optional() },
 });
 
-const optionsSchema = z.object({ mode: z.string().optional() }).default({});
+const optionsSchema = z.object({ mode: modeOptionSchema }).prefault({});
 
 const resolvedImports = ({
   file,
@@ -47,7 +54,7 @@ const resolvedImports = ({
 };
 
 const burstci = async (options: { mode: Mode }) => {
-  const { mode } = optionsSchema.parse(options);
+  const { mode: modeOption } = optionsSchema.parse(options);
   const readSource = Bun.file.bind(Bun);
   const cwd = process.cwd();
   const { argv } = commandLine();
@@ -61,7 +68,7 @@ const burstci = async (options: { mode: Mode }) => {
     cwd,
     identity: runIdentity({ argv }).identity,
     coverWholeFiles: coverageEnabled,
-    mode,
+    modeOption,
   });
   const { partial } = runsSomeTests({ argv });
   const instrumentCache = createInstrumentCache({ runDirectory });

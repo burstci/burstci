@@ -2,6 +2,7 @@ import path from "node:path";
 import {
   createPlan,
   type Mode,
+  modeOptionSchema,
   parseJson,
   recorderPath,
   recordingEnvironment,
@@ -34,15 +35,15 @@ const savedConfig = () => {
   return { config: value?.config };
 };
 
-const optionsSchema = z.object({ mode: z.string().optional() }).default({});
+const optionsSchema = z.object({ mode: modeOptionSchema }).prefault({});
 
 const burstci = (config: ConfigInput, options: { mode: Mode }) => async (): Promise<JestConfig> => {
   const { userConfig } = await resolveUserConfig({ config });
   const saved = savedConfig();
   if (saved.config) return saved.config;
   const root = path.resolve(userConfig.rootDir ?? process.cwd());
-  const { mode } = optionsSchema.parse(options);
-  const { plan } = createPlan({ cwd: root, projectRoot: root, mode });
+  const { mode: modeOption } = optionsSchema.parse(options);
+  const { plan } = createPlan({ cwd: root, projectRoot: root, modeOption });
   reportPlan({ plan });
   const selection = plan.runAll
     ? {}

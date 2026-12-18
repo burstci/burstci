@@ -11,7 +11,7 @@ const MS_TESTS = ["test/b.test.ts", "test/c.test.ts"];
 describe(`vitest ${VERSION} with pnpm`, () => {
   const workspace = createWorkspace({ name: "vitest-pnpm", node: "current" });
   const movedLockfile = `${workspace.directory}.lock`;
-  const run = ({ mode }: { mode: string }) => runVitest({ workspace, mode });
+  const run = ({ mode }: { mode: "all" | "select" }) => runVitest({ workspace, mode });
   const pnpm = ({ args }: { args: string[] }) => workspace.succeed({ command: "pnpm", args });
   const reinstall = () => {
     workspace.git({ args: ["checkout", "-q", "."] });

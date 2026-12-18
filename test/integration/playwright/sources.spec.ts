@@ -33,8 +33,11 @@ show({ reporter: [["json"]] });
 
 describe.each(PLAYWRIGHT_VERSIONS)("playwright $version source maps", ({ version, node }) => {
   const workspace = createWorkspace({ name: `playwright-sources-${version}`, node });
-  const run = (options: { mode: string; args?: string[]; environment?: Record<string, string> }) =>
-    runPlaywright({ workspace, ...options });
+  const run = (options: {
+    mode: "all" | "select";
+    args?: string[];
+    environment?: Record<string, string>;
+  }) => runPlaywright({ workspace, ...options });
   const restore = () => workspace.git({ args: ["checkout", "-q", "--", "."] });
 
   beforeAll(() => {

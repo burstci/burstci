@@ -42,7 +42,7 @@ export const runPlaywright = ({
   environment = {},
 }: {
   workspace: Workspace;
-  mode: string;
+  mode: "all" | "select";
   args?: string[];
   environment?: Record<string, string>;
 }) =>

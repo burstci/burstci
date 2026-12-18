@@ -10,6 +10,20 @@ import { loadLatestRecord } from "./store/index";
 
 export type Mode = z.infer<typeof modeSchema>;
 
+export type ModeOption = { mode: Mode; problem?: string };
+
+export const modeOptionSchema = z
+  .string()
+  .optional()
+  .transform((input): ModeOption => {
+    const parsed = modeSchema.safeParse(input);
+    if (parsed.success) return { mode: parsed.data };
+    return {
+      mode: "all",
+      problem: `mode must be "select" or "all" (got ${JSON.stringify(input)})`,
+    };
+  });
+
 export const planSchema = z.object({
   root: z.string(),
   project: z.string(),
@@ -84,30 +98,29 @@ export const createPlan = ({
   cwd,
   projectRoot,
   coverWholeFiles = false,
-  mode,
+  modeOption,
 }: {
   cwd: string;
   projectRoot: string;
   coverWholeFiles?: boolean;
-  mode: string | undefined;
+  modeOption: ModeOption;
 }): { plan: Plan } => {
   const { root } = repositoryRoot({ cwd });
-  const parsedMode = modeSchema.safeParse(mode);
   const base = {
     root,
     project: path.relative(root, fs.realpathSync(projectRoot)),
-    mode: parsedMode.success ? parsedMode.data : "all",
+    mode: modeOption.mode,
     selectedTests: [],
     skippedTests: [],
     changedFiles: [],
   };
-  if (!parsedMode.success)
+  if (modeOption.problem)
     return {
       plan: {
         ...base,
         runAll: true,
         shouldRecord: true,
-        reason: `mode must be "select" or "all" (got ${JSON.stringify(mode)}): running all tests and recording`,
+        reason: `${modeOption.problem}: running all tests and recording`,
       },
     };
   if (base.mode === "all")
