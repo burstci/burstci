@@ -69,9 +69,9 @@ describe.each(CORE_VERSIONS)("core records on the $name Node", ({ name, node }) 
     expect(output).toContain("config:tsconfig");
   });
 
-  test("a pull request selects in CI", () => {
+  test("the select mode selects in CI", () => {
     workspace.write({ files: { "src/shared.json": '{"shared":3}\n' } });
-    const { output } = runner({ environment: { CI: "true", GITHUB_EVENT_NAME: "pull_request" } });
+    const { output } = runner({ mode: "select", environment: { CI: "true" } });
     restore();
     expect(output).toContain("running 22 of");
   });

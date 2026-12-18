@@ -13,7 +13,7 @@ describe("core with pnpm", () => {
     const { output } = workspace.run({
       command: "node",
       args: ["runner.mjs"],
-      environment: { BURSTCI_MODE: mode },
+      environment: { FIXTURE_MODE: mode },
     });
     return { output, ...ranTests({ output }) };
   };

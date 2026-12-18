@@ -97,16 +97,19 @@ export const createPlan = ({
   cwd,
   projectRoot,
   coverWholeFiles = false,
+  mode,
 }: {
   cwd: string;
   projectRoot: string;
   coverWholeFiles?: boolean;
+  mode?: string;
 }): { plan: Plan } => {
   const { root } = repositoryRoot({ cwd });
+  const parsedMode = modeSchema.safeParse(mode);
   const base = {
     root,
     project: path.relative(root, fs.realpathSync(projectRoot)),
-    mode: decideMode().mode,
+    mode: parsedMode.success ? parsedMode.data : decideMode().mode,
     selectedTests: [],
     skippedTests: [],
     changedFiles: [],
