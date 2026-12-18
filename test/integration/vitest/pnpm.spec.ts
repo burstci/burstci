@@ -52,7 +52,7 @@ describe(`vitest ${VERSION} with pnpm`, () => {
         "generate.mjs":
           "import fs from 'node:fs'\nimport ms from 'ms'\nfs.mkdirSync('gen', { recursive: true })\nfs.writeFileSync('gen/ms.txt', String(ms('1m')))\n",
         "vitest.config.ts":
-          "import { defineConfig } from 'vitest/config'\nimport burstci from '@burstci/vitest'\nexport default defineConfig({ plugins: [burstci()], test: { globalSetup: ['test/global-setup.ts'] } })\n",
+          "import { defineConfig } from 'vitest/config'\nimport burstci from '@burstci/vitest'\nexport default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { globalSetup: ['test/global-setup.ts'] } })\n",
         ".gitignore": "node_modules/\n.burstci/\n.packs/\ngen/\n",
       },
     });

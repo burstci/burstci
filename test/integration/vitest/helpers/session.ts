@@ -32,7 +32,7 @@ export const runVitest = ({
   const { output } = workspace.run({
     command: "npx",
     args: ["vitest", "run", "--reporter=verbose", ...args],
-    environment: { BURSTCI_MODE: mode, ...environment },
+    environment: { FIXTURE_MODE: mode, ...environment },
   });
   return { output, ...ranVitestTests({ output }) };
 };

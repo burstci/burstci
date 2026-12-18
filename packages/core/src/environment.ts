@@ -26,13 +26,10 @@ export const modeSchema = z.enum(["select", "all"]);
 
 export const coreEnvironment = defineEnvironment({
   shape: {
-    BURSTCI_MODE: modeSchema.optional().catch(undefined),
-    BURSTCI_STORE_DIRECTORY: optionalText,
     BURSTCI_RECORDING_DIRECTORY: optionalText,
     BURSTCI_CURRENT_TESTS: optionalText,
     CI: optionalText,
     GITHUB_ACTIONS: optionalText,
-    GITHUB_EVENT_NAME: optionalText,
     GITHUB_STEP_SUMMARY: optionalText,
     NODE_OPTIONS: z.string().default(""),
   },

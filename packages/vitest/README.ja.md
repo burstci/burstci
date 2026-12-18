@@ -20,12 +20,25 @@ import burstci from "@burstci/vitest";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [burstci()],
+  plugins: [burstci({ mode: process.env.XXX === "all" ? "all" : "select" })],
 });
 ```
 
+`mode` は必須です。それぞれの値の意味は [モード](../../README.ja.md#モード) を見てください。
 `vitest run` はいつも通りのままです。
-GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足します。
+GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `XXX` に渡します。変数名は自由です (burstci は読みません)。
+
+## script からモードを切り替える
+
+環境変数の代わりに Vitest 自身の `--mode` で選べます。
+
+```ts
+export default defineConfig(({ mode }) => ({
+  plugins: [burstci({ mode: mode === "all" ? "all" : "select" })],
+}));
+```
+
+これで `vitest run --mode all` は全部流し、`vitest run` は関係するテストだけ流します。
 
 ## カバレッジ
 

@@ -20,12 +20,25 @@ import burstci from "@burstci/vitest";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [burstci()],
+  plugins: [burstci({ mode: process.env.XXX === "all" ? "all" : "select" })],
 });
 ```
 
+`mode` is required; see [Mode](../../README.md#mode) for what each value does.
 Keep running `vitest run` as before.
-On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept.
+On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `XXX`. The variable name is up to you; burstci does not read it.
+
+## Switching the mode from scripts
+
+Vitest's own `--mode` can choose it instead of an environment variable:
+
+```ts
+export default defineConfig(({ mode }) => ({
+  plugins: [burstci({ mode: mode === "all" ? "all" : "select" })],
+}));
+```
+
+Then `vitest run --mode all` runs every test and `vitest run` runs only the related ones.
 
 ## Coverage
 

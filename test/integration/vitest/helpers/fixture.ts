@@ -33,7 +33,7 @@ fs.readFileSync(new URL('../src/setup.json', import.meta.url), 'utf8')
 `,
       "vitest.config.ts": `import { defineConfig } from 'vitest/config'
 import burstci from '@burstci/vitest'
-export default defineConfig({ plugins: [burstci()], test: { setupFiles: ['test/setup.ts'] } })
+export default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { setupFiles: ['test/setup.ts'] } })
 `,
       ".github/workflows/ci.yml": "on: push\njobs: {}\n",
       ".gitignore": "node_modules/\n.burstci/\n",
