@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { parseSync } from "oxc-parser";
+import { parseSync } from "oxc-parser/src-js/index.js";
 import { z } from "zod";
 import { attempt } from "../failure";
 

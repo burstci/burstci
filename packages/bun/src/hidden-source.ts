@@ -1,5 +1,5 @@
 import { attempt } from "@burstci/core";
-import { parseSync } from "oxc-parser";
+import { parseSync } from "oxc-parser/src-js/index.js";
 
 type Edit = { start: number; end: number; text: string };
 type Specifier = { start: number; end: number; value: string; required: boolean };
