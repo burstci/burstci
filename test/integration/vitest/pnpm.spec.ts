@@ -11,7 +11,7 @@ const MS_TESTS = ["test/b.test.ts", "test/c.test.ts"];
 describe(`vitest ${VERSION} with pnpm`, () => {
   const workspace = createWorkspace({ name: "vitest-pnpm", node: "current" });
   const movedLockfile = `${workspace.directory}.lock`;
-  const run = ({ mode }: { mode: string }) => runVitest({ workspace, mode });
+  const run = ({ mode }: { mode: "all" | "select" }) => runVitest({ workspace, mode });
   const pnpm = ({ args }: { args: string[] }) => workspace.succeed({ command: "pnpm", args });
   const reinstall = () => {
     workspace.git({ args: ["checkout", "-q", "."] });
@@ -52,7 +52,7 @@ describe(`vitest ${VERSION} with pnpm`, () => {
         "generate.mjs":
           "import fs from 'node:fs'\nimport ms from 'ms'\nfs.mkdirSync('gen', { recursive: true })\nfs.writeFileSync('gen/ms.txt', String(ms('1m')))\n",
         "vitest.config.ts":
-          "import { defineConfig } from 'vitest/config'\nimport burstci from '@burstci/vitest'\nexport default defineConfig({ plugins: [burstci()], test: { globalSetup: ['test/global-setup.ts'] } })\n",
+          "import { defineConfig } from 'vitest/config'\nimport burstci from '@burstci/vitest'\nexport default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { globalSetup: ['test/global-setup.ts'] } })\n",
         ".gitignore": "node_modules/\n.burstci/\n.packs/\ngen/\n",
       },
     });

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { coreEnvironment, modeSchema } from "./environment";
+import { modeSchema } from "./environment";
 import { attempt } from "./failure";
 import { repositoryRoot } from "./git";
 import { selectTests } from "./select/index";
@@ -9,6 +9,20 @@ import { takeSnapshot } from "./snapshot";
 import { loadLatestRecord } from "./store/index";
 
 export type Mode = z.infer<typeof modeSchema>;
+
+export type ModeOption = { mode: Mode; problem?: string };
+
+export const modeOptionSchema = z
+  .string()
+  .optional()
+  .transform((input): ModeOption => {
+    const parsed = modeSchema.safeParse(input);
+    if (parsed.success) return { mode: parsed.data };
+    return {
+      mode: "all",
+      problem: `mode must be "select" or "all" (got ${JSON.stringify(input)})`,
+    };
+  });
 
 export const planSchema = z.object({
   root: z.string(),
@@ -24,19 +38,6 @@ export const planSchema = z.object({
 });
 
 export type Plan = z.infer<typeof planSchema>;
-
-const pullRequestEventSchema = z.enum(["pull_request", "pull_request_target", "merge_group"]);
-
-export const decideMode = ({
-  environment = process.env,
-}: {
-  environment?: Record<string, string | undefined>;
-} = {}): { mode: Mode } => {
-  const { values } = coreEnvironment.read({ environment });
-  if (values.BURSTCI_MODE) return { mode: values.BURSTCI_MODE };
-  if (pullRequestEventSchema.safeParse(values.GITHUB_EVENT_NAME).success) return { mode: "select" };
-  return { mode: values.CI ? "all" : "select" };
-};
 
 const selectFromRecord = ({
   base,
@@ -97,10 +98,12 @@ export const createPlan = ({
   cwd,
   projectRoot,
   coverWholeFiles = false,
+  modeOption,
 }: {
   cwd: string;
   projectRoot: string;
   coverWholeFiles?: boolean;
+  modeOption: ModeOption;
 }): { plan: Plan } => {
   const repository = attempt({ run: () => repositoryRoot({ cwd }) });
   if (repository.kind === "failed")
@@ -108,7 +111,7 @@ export const createPlan = ({
       plan: {
         root: path.resolve(cwd),
         project: "",
-        mode: decideMode().mode,
+        mode: modeOption.mode,
         runAll: true,
         shouldRecord: false,
         reason: `running all tests without recording: ${path.resolve(cwd)} is not inside a git repository`,
@@ -121,11 +124,20 @@ export const createPlan = ({
   const base = {
     root,
     project: path.relative(root, fs.realpathSync(projectRoot)),
-    mode: decideMode().mode,
+    mode: modeOption.mode,
     selectedTests: [],
     skippedTests: [],
     changedFiles: [],
   };
+  if (modeOption.problem)
+    return {
+      plan: {
+        ...base,
+        runAll: true,
+        shouldRecord: true,
+        reason: `${modeOption.problem}: running all tests and recording`,
+      },
+    };
   if (base.mode === "all")
     return {
       plan: {

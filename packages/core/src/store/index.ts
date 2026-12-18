@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
-import { coreEnvironment } from "../environment";
 import { guarded } from "../failure";
 import { trackedFiles } from "../git";
 import type { RecordData } from "../record";
@@ -11,7 +10,7 @@ const KEPT_RECORDS = 5;
 const RECORD_SUFFIX = ".json.gz";
 
 export const storeDirectory = ({ root }: { root: string }): { directory: string } => ({
-  directory: coreEnvironment.read().values.BURSTCI_STORE_DIRECTORY || path.join(root, ".burstci"),
+  directory: path.join(root, ".burstci"),
 });
 
 export const projectKey = ({ project }: { project: string }): { key: string } => ({

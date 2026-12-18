@@ -24,11 +24,14 @@ module.exports = burstci(
   defineConfig({
     // your config
   }),
+  { mode: process.env.XXX === "all" ? "all" : "select" },
 );
 ```
 
+`mode` is required; see [Mode](../../README.md#mode) for what each value does.
+
 Keep running `playwright test` as before.
-On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept.
+On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `XXX`. The variable name is up to you; burstci does not read it.
 
 ## What is recorded
 

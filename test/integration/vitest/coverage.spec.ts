@@ -8,7 +8,7 @@ const RECORDS = ".burstci/records/_root";
 const CONFIG = ({ options }: { options: string }) => `import { defineConfig } from 'vitest/config'
 import burstci from '@burstci/vitest'
 export default defineConfig({
-  plugins: [burstci(${options})],
+  plugins: [burstci({ mode: process.env.FIXTURE_MODE${options} })],
   test: { coverage: { provider: 'v8', include: ['src/**'], thresholds: { 100: true } } },
 })
 `;
@@ -16,11 +16,11 @@ const COUNTER = "export const count = (value: number) => value + 1\n";
 
 describe(`vitest ${VERSION} coverage`, () => {
   const workspace = createWorkspace({ name: "vitest-coverage", node: "current" });
-  const coverageRun = ({ mode }: { mode: string }) => {
+  const coverageRun = ({ mode }: { mode: "all" | "select" }) => {
     const { output, status } = workspace.run({
       command: "npx",
       args: ["vitest", "run", "--reporter=verbose", "--coverage"],
-      environment: { BURSTCI_MODE: mode },
+      environment: { FIXTURE_MODE: mode },
     });
     return { output, status, ...ranVitestTests({ output }) };
   };
@@ -88,7 +88,7 @@ describe(`vitest ${VERSION} coverage`, () => {
   });
 
   test("record: false runs everything without writing a record", () => {
-    workspace.write({ files: { "vitest.config.ts": CONFIG({ options: "{ record: false }" }) } });
+    workspace.write({ files: { "vitest.config.ts": CONFIG({ options: ", record: false" }) } });
     workspace.git({ args: ["commit", "-qam", "no record"] });
     const recordsBefore = fs.readdirSync(workspace.inside({ file: RECORDS }).filePath);
     const result = coverageRun({ mode: "all" });
@@ -98,5 +98,27 @@ describe(`vitest ${VERSION} coverage`, () => {
       "test/multiply.test.ts",
     ]);
     expect(fs.readdirSync(workspace.inside({ file: RECORDS }).filePath)).toEqual(recordsBefore);
+  });
+
+  test("the mode written in the config is used, whatever the environment says", () => {
+    workspace.write({
+      files: {
+        "vitest.config.ts": CONFIG({ options: "" }).replace(
+          "mode: process.env.FIXTURE_MODE",
+          'mode: "select"',
+        ),
+      },
+    });
+    workspace.git({ args: ["commit", "-qam", "select in the config"] });
+    expect(coverageRun({ mode: "all" }).status).toBe(0);
+    workspace.write({ files: { "src/counter.ts": COUNTER.replace("value + 1", "1 + value") } });
+    const { output, status } = workspace.run({
+      command: "npx",
+      args: ["vitest", "run", "--reporter=verbose", "--coverage"],
+      environment: { CI: "true", BURSTCI_MODE: "all" },
+    });
+    restore();
+    expect(ranVitestTests({ output }).tests).toEqual(["test/counter.test.ts"]);
+    expect(status).toBe(0);
   });
 });

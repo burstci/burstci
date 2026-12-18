@@ -2,11 +2,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createPlan,
+  type Mode,
+  modeOptionSchema,
   parseJson,
   recorderPath,
   recordingEnvironment,
   reportPlan,
 } from "@burstci/core";
+import { z } from "zod";
 import {
   type JestConfig,
   jestConfigSchema,
@@ -42,14 +45,17 @@ const savedConfig = () => {
   return { config: value?.config };
 };
 
-const burstci = (config: ConfigInput = {}) => {
+const optionsSchema = z.object({ mode: modeOptionSchema }).prefault({});
+
+const burstci = (config: ConfigInput, options: { mode: Mode }) => {
   const { directory } = callerDirectory();
   return async (): Promise<JestConfig> => {
     const { userConfig } = await resolveUserConfig({ config });
     const saved = savedConfig();
     if (saved.config) return saved.config;
     const root = path.resolve(directory, userConfig.rootDir ?? ".");
-    const { plan } = createPlan({ cwd: root, projectRoot: root });
+    const { mode: modeOption } = optionsSchema.parse(options);
+    const { plan } = createPlan({ cwd: root, projectRoot: root, modeOption });
     reportPlan({ plan });
     const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
     const projectSettings = ({ project }: { project: JestConfig }) => ({

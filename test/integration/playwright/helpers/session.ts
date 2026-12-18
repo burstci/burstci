@@ -42,12 +42,12 @@ export const runPlaywright = ({
   environment = {},
 }: {
   workspace: Workspace;
-  mode: string;
+  mode: "all" | "select";
   args?: string[];
   environment?: Record<string, string>;
 }) =>
   workspace.run({
     command: "npx",
     args: ["playwright", "test", ...args],
-    environment: { BURSTCI_MODE: mode, ...environment },
+    environment: { FIXTURE_MODE: mode, ...environment },
   });

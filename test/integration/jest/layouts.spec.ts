@@ -17,7 +17,7 @@ const PROJECTS_CONFIG = `module.exports = require('@burstci/jest')({
     { displayName: 'one', rootDir: '.', testMatch: ['<rootDir>/test/a.test.js'], testEnvironment: 'node' },
     { displayName: 'two', rootDir: '.', testMatch: ['<rootDir>/test/b.test.js', '<rootDir>/test/d.test.js'] },
   ],
-})
+}, { mode: process.env.FIXTURE_MODE })
 `;
 const RUNNER = `const { createEmptyTestResult } = require('@jest/test-result')
 function Runner() {}
@@ -44,7 +44,7 @@ describe.each(JEST_VERSIONS)("jest $version layouts", ({ version, node }) => {
     const { output } = workspace.run({
       command: "npx",
       args: ["jest", "--verbose", "--config", config],
-      environment: { BURSTCI_MODE: mode, ...environment },
+      environment: { FIXTURE_MODE: mode, ...environment },
     });
     return { output, tests: [...output.matchAll(TEST_RESULT)].map((match) => match[1]).sort() };
   };
@@ -69,10 +69,10 @@ exports.b = () => fs.readFileSync(path.join(__dirname, 'data.json'), 'utf8').len
           "const { b } = require('../src/b'); test('b', () => expect(b()).toBeGreaterThan(0))\n",
         "config/jest.config.js": PROJECTS_CONFIG,
         "config/runner.config.js":
-          "module.exports = require('@burstci/jest')({ rootDir: '..', runner: '<rootDir>/runner.js' })\n",
+          "module.exports = require('@burstci/jest')({ rootDir: '..', runner: '<rootDir>/runner.js' }, { mode: process.env.FIXTURE_MODE })\n",
         "runner.js": RUNNER,
         "config/jest.config.mjs":
-          "import burstci from '@burstci/jest'\nexport default burstci({ rootDir: '..', projects: [{ displayName: 'one', rootDir: '.', testMatch: ['<rootDir>/test/a.test.js'] }, '<rootDir>/extra'] })\n",
+          "import burstci from '@burstci/jest'\nexport default burstci({ rootDir: '..', projects: [{ displayName: 'one', rootDir: '.', testMatch: ['<rootDir>/test/a.test.js'] }, '<rootDir>/extra'] }, { mode: process.env.FIXTURE_MODE })\n",
         "extra/jest.config.js": "module.exports = { testMatch: ['<rootDir>/*.check.js'] }\n",
         "extra/one.check.js": "test('one', () => {})\n",
         ".gitignore": "node_modules/\n.burstci/\n",

@@ -2,7 +2,14 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createPlan, guarded, type Plan, parseJson, planSchema } from "@burstci/core";
+import {
+  createPlan,
+  guarded,
+  type ModeOption,
+  type Plan,
+  parseJson,
+  planSchema,
+} from "@burstci/core";
 
 const projectDirectory = ({ cwd }: { cwd: string }): { directory: string } => ({
   directory: path.join(
@@ -29,10 +36,12 @@ export const planForRun = ({
   cwd,
   identity,
   coverWholeFiles,
+  modeOption,
 }: {
   cwd: string;
   identity: string;
   coverWholeFiles: boolean;
+  modeOption: ModeOption;
 }): { plan: Plan; isFirstFile: boolean; runDirectory: string } => {
   const { directory } = projectDirectory({ cwd });
   const runDirectory = path.join(directory, identity);
@@ -41,7 +50,7 @@ export const planForRun = ({
     ? parseJson({ text: fs.readFileSync(file, "utf8"), schema: planSchema }).value
     : undefined;
   if (stored) return { plan: stored, isFirstFile: false, runDirectory };
-  const { plan } = createPlan({ cwd, projectRoot: cwd, coverWholeFiles });
+  const { plan } = createPlan({ cwd, projectRoot: cwd, coverWholeFiles, modeOption });
   guarded({
     label: `writing ${file}`,
     run: () => {

@@ -6,18 +6,18 @@ import { runVitest, VITEST_VERSIONS } from "./helpers/session";
 const READING_DATA = ["test/b.test.ts", "test/c.test.ts"];
 const PLUGIN_PER_PROJECT = `import { defineConfig } from 'vitest/config'
 import burstci from '@burstci/vitest'
-const project = (name: string, include: string[]) => ({ plugins: [burstci()], test: { name, include, setupFiles: ['test/setup.ts'] } })
+const project = (name: string, include: string[]) => ({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { name, include, setupFiles: ['test/setup.ts'] } })
 export default defineConfig({ test: { projects: [project('first', ['test/a.test.ts']), project('second', ['test/b.test.ts', 'test/c.test.ts'])] } })
 `;
 const ROOT_PLUGIN = `import { defineConfig } from 'vitest/config'
 import burstci from '@burstci/vitest'
 export default defineConfig({
-  plugins: [burstci()],
+  plugins: [burstci({ mode: process.env.FIXTURE_MODE })],
   test: {
     projects: [
       { test: { name: 'flat', include: ['test/*.test.ts'], setupFiles: ['test/setup.ts'] } },
       { plugins: [{ name: 'other' }], test: { name: 'nested', dir: 'test', include: ['*.test.ts'], setupFiles: ['test/setup.ts'] } },
-      { plugins: [burstci()], test: { name: 'own', include: ['test/b.test.ts'], setupFiles: ['test/setup.ts'] } },
+      { plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { name: 'own', include: ['test/b.test.ts'], setupFiles: ['test/setup.ts'] } },
       'extra',
       { extends: true, test: { name: 'extended', include: ['test/*.test.ts'], setupFiles: ['test/setup.ts'] } },
     ],

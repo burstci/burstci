@@ -42,7 +42,7 @@ describe("core source text on the latest Node", () => {
     const { output } = workspace.run({
       command: "node",
       args: ["runner.mjs"],
-      environment: { BURSTCI_MODE: "all" },
+      environment: { FIXTURE_MODE: "all" },
     });
     expect(output).toContain("kept: [true,true,true,true,false]");
   });

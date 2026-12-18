@@ -20,13 +20,13 @@ describe.each(JEST_VERSIONS)("jest $version", ({ version, node }) => {
     mode,
     environment = {},
   }: {
-    mode: string;
+    mode: "all" | "select";
     environment?: Record<string, string>;
   }) => {
     const { output } = workspace.run({
       command: "npx",
       args: ["jest", "--verbose"],
-      environment: { BURSTCI_MODE: mode, ...environment },
+      environment: { FIXTURE_MODE: mode, ...environment },
     });
     return { output, tests: [...output.matchAll(TEST_RESULT)].map((match) => match[1]).sort() };
   };
@@ -57,7 +57,9 @@ describe.each(JEST_VERSIONS)("jest $version", ({ version, node }) => {
     environment?: Record<string, string>;
   }) => {
     workspace.write({
-      files: { "jest.config.js": `module.exports = require("@burstci/jest")(${options})\n` },
+      files: {
+        "jest.config.js": `module.exports = require("@burstci/jest")(${options}, { mode: process.env.FIXTURE_MODE })\n`,
+      },
     });
     const { output } = run({ mode: "all", environment });
     restore();
@@ -94,7 +96,8 @@ test('async', async () => {
           "const { b } = require('../src/b'); test('b', () => expect(b()).toBeGreaterThan(0))\n",
         "test/c.test.js":
           "test('c', () => { const { b } = require('../src/b'); expect(b()).toBeGreaterThan(0) })\n",
-        "jest.config.js": "module.exports = require('@burstci/jest')({})\n",
+        "jest.config.js":
+          "module.exports = require('@burstci/jest')({}, { mode: process.env.FIXTURE_MODE })\n",
         ".gitignore": "node_modules/\n.burstci/\n",
       },
     });

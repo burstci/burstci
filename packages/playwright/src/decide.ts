@@ -1,6 +1,13 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { createPlan, guarded, recorderPath, recordingEnvironment, reportPlan } from "@burstci/core";
+import {
+  createPlan,
+  guarded,
+  type ModeOption,
+  recorderPath,
+  recordingEnvironment,
+  reportPlan,
+} from "@burstci/core";
 import {
   type PlaywrightState,
   parseState,
@@ -21,8 +28,14 @@ const fallbackState = ({ configDirectory }: { configDirectory: string }): Playwr
   configDirectory,
 });
 
-const stateFromPlan = ({ configDirectory }: { configDirectory: string }) => {
-  const { plan } = createPlan({ cwd: configDirectory, projectRoot: configDirectory });
+const stateFromPlan = ({
+  configDirectory,
+  modeOption,
+}: {
+  configDirectory: string;
+  modeOption: ModeOption;
+}) => {
+  const { plan } = createPlan({ cwd: configDirectory, projectRoot: configDirectory, modeOption });
   reportPlan({ plan, write: (text) => process.stderr.write(`${text}\n`) });
   const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
   const state: PlaywrightState = {
@@ -34,10 +47,16 @@ const stateFromPlan = ({ configDirectory }: { configDirectory: string }) => {
   return { state };
 };
 
-const planHere = ({ configDirectory }: { configDirectory: string }) =>
+const planHere = ({
+  configDirectory,
+  modeOption,
+}: {
+  configDirectory: string;
+  modeOption: ModeOption;
+}) =>
   guarded({
     label: "deciding which tests to run (running all tests without recording)",
-    run: () => stateFromPlan({ configDirectory }),
+    run: () => stateFromPlan({ configDirectory, modeOption }),
     fallback: { state: fallbackState({ configDirectory }) },
   });
 
@@ -57,14 +76,16 @@ const prepareRecording = ({ state }: { state: PlaywrightState }) => {
 
 export const decide = ({
   configDirectory,
+  modeOption,
 }: {
   configDirectory: string;
+  modeOption: ModeOption;
 }): { state: PlaywrightState } => {
   const saved = parseState({
     text: playwrightEnvironment.read().values.BURSTCI_PLAYWRIGHT_PLAN,
   });
   if (saved.state) return { state: saved.state };
-  const { state } = planHere({ configDirectory });
+  const { state } = planHere({ configDirectory, modeOption });
   prepareRecording({ state });
   playwrightEnvironment.write({ values: { BURSTCI_PLAYWRIGHT_PLAN: JSON.stringify(state) } });
   return { state };

@@ -27,7 +27,7 @@ describe("bun source text", () => {
     const { output } = workspace.run({
       command: "bun",
       args: ["test", "./test/source.test.ts"],
-      environment: { BURSTCI_MODE: mode },
+      environment: { FIXTURE_MODE: mode },
     });
     return { summary: [...output.matchAll(SUMMARY_LINE)].map((match) => match[1]).join(" ") };
   };
@@ -39,7 +39,9 @@ describe("bun source text", () => {
         "package.json": '{ "name": "fixture", "private": true, "type": "module" }\n',
         "src/handlers.ts": HANDLERS,
         "test/source.test.ts": SOURCE_TEST,
-        "bunfig.toml": '[test]\npreload = ["@burstci/bun"]\n',
+        "burstci.ts":
+          'import burstci from "@burstci/bun";\nawait burstci({ mode: process.env.FIXTURE_MODE });\n',
+        "bunfig.toml": '[test]\npreload = ["./burstci.ts"]\n',
         ".gitignore": "node_modules/\n.burstci/\n",
       },
     });

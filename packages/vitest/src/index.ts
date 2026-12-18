@@ -6,6 +6,9 @@ import {
   finishRecording,
   guarded,
   importRecorderHere,
+  type Mode,
+  type ModeOption,
+  modeOptionSchema,
   type Plan,
   recordedMessage,
   recordingEnvironment,
@@ -14,10 +17,9 @@ import {
 import type { Plugin } from "vitest/config";
 import type { Vitest } from "vitest/node";
 import { z } from "zod";
+import { testConfig } from "./test-config";
 
 const workerHookPath = fileURLToPath(new URL("./worker-hook.js", import.meta.url));
-const GLOB_SPECIAL_CHARACTERS = /[()[\]{}*?!+@]/g;
-
 const testModuleSchema = z.object({
   filepath: z.string(),
   result: z
@@ -35,10 +37,6 @@ type SharedState = {
 };
 
 const state: SharedState = { configDependencies: new Set(), finished: false };
-
-const escapeGlob = ({ pattern }: { pattern: string }): { escaped: string } => ({
-  escaped: pattern.replace(GLOB_SPECIAL_CHARACTERS, "\\$&"),
-});
 
 const vitestSchema = z.custom<Vitest>((value) => value instanceof Object);
 
@@ -80,11 +78,18 @@ const finish = () => {
 const setUp = async ({
   root,
   record,
+  modeOption,
 }: {
   root: string;
   record: boolean;
+  modeOption: ModeOption;
 }): Promise<{ plan: Plan }> => {
-  const created = createPlan({ cwd: root, projectRoot: root, coverWholeFiles: true }).plan;
+  const created = createPlan({
+    cwd: root,
+    projectRoot: root,
+    coverWholeFiles: true,
+    modeOption,
+  }).plan;
   const plan = { ...created, shouldRecord: created.shouldRecord && record };
   reportPlan({ plan });
   state.plan = plan;
@@ -101,33 +106,6 @@ const setUp = async ({
     await import(workerHookPath);
   }
   return { plan };
-};
-
-const testConfig = async ({
-  plan,
-  root,
-  userTest,
-}: {
-  plan: Plan;
-  root: string;
-  userTest: { exclude?: string[]; dir?: string };
-}) => {
-  if (plan.runAll) return {};
-  const { configDefaults } = await import("vitest/config");
-  const testDirectory = path.resolve(root, userTest.dir ?? "");
-  const skipped = plan.skippedTests.map(
-    (testFile) =>
-      escapeGlob({ pattern: path.relative(testDirectory, path.join(plan.root, testFile)) }).escaped,
-  );
-  const changedFiles = plan.changedFiles.map((filePath) => path.join(plan.root, filePath));
-  return {
-    test: {
-      exclude: [...(userTest.exclude ?? configDefaults.exclude), ...skipped],
-      passWithNoTests: true,
-      coverage: { changed: plan.recordCommitSha },
-      experimental: { vcsProvider: { findChangedFiles: async () => changedFiles } },
-    },
-  };
 };
 
 const userConfigSchema = z.object({
@@ -159,17 +137,22 @@ const resolvedConfigSchema = z.object({
   configFileDependencies: z.array(z.string()).default([]),
 });
 
-const burstci = ({ record = true }: { record?: boolean } = {}): Plugin => ({
+const optionsSchema = z
+  .object({ record: z.boolean().default(true), mode: modeOptionSchema })
+  .prefault({});
+
+const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
   name: "burstci",
   config: async (config) => {
     inlineProjects({ config }).projects.forEach((project) => {
       const plugins = inlineProjectSchema.parse(project).plugins ?? [];
       if (!includesBurstci({ plugins }))
-        Reflect.set(project, "plugins", [...plugins, burstci({ record })]);
+        Reflect.set(project, "plugins", [...plugins, burstci(options)]);
     });
     const userConfig = userConfigSchema.parse(config);
     const root = path.resolve(userConfig.root ?? process.cwd());
-    state.setup ??= setUp({ root, record });
+    const { record, mode: modeOption } = optionsSchema.parse(options);
+    state.setup ??= setUp({ root, record, modeOption });
     const { plan } = await state.setup;
     return testConfig({ plan, root, userTest: userConfig.test });
   },

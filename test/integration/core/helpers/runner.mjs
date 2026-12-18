@@ -9,6 +9,7 @@ import {
   finishRecording,
   guardedAsync,
   importRecorderHere,
+  modeOptionSchema,
   recordedMessage,
   recordingEnvironment,
   reportPlan,
@@ -27,6 +28,7 @@ const runTests = async ({ projectRoot }) => {
     cwd: projectRoot,
     projectRoot,
     coverWholeFiles: process.env.COVER_WHOLE_FILES === "1",
+    modeOption: modeOptionSchema.parse(process.env.FIXTURE_MODE),
   });
   reportPlan({ plan });
 

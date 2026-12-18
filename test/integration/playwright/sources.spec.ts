@@ -20,7 +20,7 @@ const CHANGED_SOURCES = [
 ];
 const SHOW_CONFIGS = `
 const burstci = require("@burstci/playwright");
-const show = (config) => console.log(JSON.stringify(burstci(config)));
+const show = (config) => console.log(JSON.stringify(burstci(config, { mode: process.env.FIXTURE_MODE })));
 show({ testDir: "tests", grepInvert: /never/, projects: [
   { name: "same", testDir: "tests" },
   { name: "elsewhere", testDir: "other" },
@@ -33,8 +33,11 @@ show({ reporter: [["json"]] });
 
 describe.each(PLAYWRIGHT_VERSIONS)("playwright $version source maps", ({ version, node }) => {
   const workspace = createWorkspace({ name: `playwright-sources-${version}`, node });
-  const run = (options: { mode: string; args?: string[]; environment?: Record<string, string> }) =>
-    runPlaywright({ workspace, ...options });
+  const run = (options: {
+    mode: "all" | "select";
+    args?: string[];
+    environment?: Record<string, string>;
+  }) => runPlaywright({ workspace, ...options });
   const restore = () => workspace.git({ args: ["checkout", "-q", "--", "."] });
 
   beforeAll(() => {
@@ -80,7 +83,7 @@ describe.each(PLAYWRIGHT_VERSIONS)("playwright $version source maps", ({ version
       workspace.run({
         command: "node",
         args: ["-e", SHOW_CONFIGS],
-        environment: { CI: ci, BURSTCI_MODE: "select" },
+        environment: { CI: ci, FIXTURE_MODE: "select" },
       });
     const local = show({ ci: "" });
     const continuous = show({ ci: "true" });
