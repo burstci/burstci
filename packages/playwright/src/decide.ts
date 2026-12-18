@@ -21,8 +21,14 @@ const fallbackState = ({ configDirectory }: { configDirectory: string }): Playwr
   configDirectory,
 });
 
-const stateFromPlan = ({ configDirectory }: { configDirectory: string }) => {
-  const { plan } = createPlan({ cwd: configDirectory, projectRoot: configDirectory });
+const stateFromPlan = ({
+  configDirectory,
+  mode,
+}: {
+  configDirectory: string;
+  mode: string | undefined;
+}) => {
+  const { plan } = createPlan({ cwd: configDirectory, projectRoot: configDirectory, mode });
   reportPlan({ plan, write: (text) => process.stderr.write(`${text}\n`) });
   const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
   const state: PlaywrightState = {
@@ -34,10 +40,16 @@ const stateFromPlan = ({ configDirectory }: { configDirectory: string }) => {
   return { state };
 };
 
-const planHere = ({ configDirectory }: { configDirectory: string }) =>
+const planHere = ({
+  configDirectory,
+  mode,
+}: {
+  configDirectory: string;
+  mode: string | undefined;
+}) =>
   guarded({
     label: "deciding which tests to run (running all tests without recording)",
-    run: () => stateFromPlan({ configDirectory }),
+    run: () => stateFromPlan({ configDirectory, mode }),
     fallback: { state: fallbackState({ configDirectory }) },
   });
 
@@ -57,14 +69,16 @@ const prepareRecording = ({ state }: { state: PlaywrightState }) => {
 
 export const decide = ({
   configDirectory,
+  mode,
 }: {
   configDirectory: string;
+  mode: string | undefined;
 }): { state: PlaywrightState } => {
   const saved = parseState({
     text: playwrightEnvironment.read().values.BURSTCI_PLAYWRIGHT_PLAN,
   });
   if (saved.state) return { state: saved.state };
-  const { state } = planHere({ configDirectory });
+  const { state } = planHere({ configDirectory, mode });
   prepareRecording({ state });
   playwrightEnvironment.write({ values: { BURSTCI_PLAYWRIGHT_PLAN: JSON.stringify(state) } });
   return { state };
