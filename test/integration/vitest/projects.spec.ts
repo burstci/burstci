@@ -30,6 +30,11 @@ import burstci from '@burstci/vitest'
 export default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { reporters: ['default'], projects: ['extra'] } })
 `;
 
+const SUITE_PROJECTS = `import { defineConfig } from 'vitest/config'
+import burstci from '@burstci/vitest'
+export default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { reporters: ['verbose'], projects: ['suite'] } })
+`;
+
 describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
   "vitest $version projects",
   ({ version, node }) => {
@@ -50,6 +55,12 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
           "extra/vitest.config.ts":
             "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { name: 'extra', include: ['*.spec.ts'] } })\n",
           "extra/one.spec.ts": "import { test } from 'vitest'\ntest('one', () => {})\n",
+          "vitest.suite.config.ts": SUITE_PROJECTS,
+          "suite/vitest.config.ts":
+            "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { name: 'suite', include: ['test/*.test.ts'] } })\n",
+          "suite/test/uses.test.ts":
+            "import { test, expect } from 'vitest'\nimport { b } from '../../src/b'\ntest('uses', () => expect(b()).toBeGreaterThan(0))\n",
+          "suite/test/plain.test.ts": "import { test } from 'vitest'\ntest('plain', () => {})\n",
         },
       });
       workspace.commit();
@@ -73,6 +84,31 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
       const { output } = run({ mode: "all", args: ["--config", "vitest.files.config.ts"] });
       expect(output).toContain("saving the record without test results");
       expect(output).toContain("recorded dependencies of 1 test files");
+    });
+
+    test("projects that are only config files run only the affected tests", () => {
+      const runSuite = ({ mode }: { mode: string }) =>
+        workspace.run({
+          command: "npx",
+          args: ["vitest", "run", "--config", "vitest.suite.config.ts"],
+          environment: { FIXTURE_MODE: mode },
+        });
+      runSuite({ mode: "all" });
+      workspace.append({ file: "src/b.ts", content: "// x\n" });
+      const { output } = runSuite({ mode: "select" });
+      restore();
+      expect(output).toContain("|suite| test/uses.test.ts");
+      expect(output).not.toContain("|suite| test/plain.test.ts");
+    });
+
+    test("projects that are only config files say every test ran when a reporter on the command line replaced burstci's", () => {
+      const args = ["--config", "vitest.suite.config.ts"];
+      run({ mode: "all", args });
+      workspace.append({ file: "src/b.ts", content: "// x\n" });
+      const { output } = run({ mode: "select", args });
+      restore();
+      expect(output).toContain("|suite| test/plain.test.ts");
+      expect(output).toContain("projects loaded from their own config files ran every test");
     });
 
     test("inline projects under a root plugin run only the affected tests", () => {

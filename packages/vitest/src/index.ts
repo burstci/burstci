@@ -18,7 +18,7 @@ import type { Plugin } from "vitest/config";
 import type { Vitest } from "vitest/node";
 import { z } from "zod";
 import { includesBurstci, inlineProjectSchema, inlineProjects } from "./inline-projects";
-import { testConfig } from "./test-config";
+import { excludeSkippedTests, testConfig } from "./test-config";
 import { checkVersion } from "./version-check";
 
 const workerHookPath = fileURLToPath(new URL("./worker-hook.js", import.meta.url));
@@ -85,6 +85,13 @@ const finish = () => {
   });
 };
 
+const warnUnnarrowed = () => {
+  if (state.vitest !== undefined) return;
+  process.stdout.write(
+    "burstci: projects loaded from their own config files ran every test, because a --reporter option replaced the reporter burstci adds (set reporters in the config instead)\n",
+  );
+};
+
 const setUp = async ({
   root,
   record,
@@ -103,6 +110,7 @@ const setUp = async ({
   const plan = { ...created, shouldRecord: created.shouldRecord && record };
   reportPlan({ plan });
   state.plan = plan;
+  if (!plan.runAll) process.once("exit", warnUnnarrowed);
   if (plan.shouldRecord) {
     process.once("exit", finish);
     const { recordingDirectory, environment } = recordingEnvironment();
@@ -137,6 +145,7 @@ const resolvedConfigSchema = z.object({
 const configure = ({ vitest }: { vitest: Vitest }) => {
   if (state.vitest) return;
   state.vitest = vitest;
+  excludeSkippedTests({ plan: state.plan, vitest });
   vitest.onClose(finish);
 };
 
