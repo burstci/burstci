@@ -7,7 +7,7 @@ import { runVitest } from "./helpers/session";
 
 const ALL_TESTS = ["test/a.test.ts", "test/b.test.ts", "test/c.test.ts"];
 
-describe("vitest older than the supported range", () => {
+describe("vitest 3.0.9, older than 3.1.0", () => {
   const workspace = createWorkspace({ name: "vitest-unsupported", node: "current" });
 
   beforeAll(() => {
