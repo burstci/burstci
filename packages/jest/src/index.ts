@@ -1,11 +1,13 @@
 import path from "node:path";
 import {
   createPlan,
+  type Mode,
   parseJson,
   recorderPath,
   recordingEnvironment,
   reportPlan,
 } from "@burstci/core";
+import { z } from "zod";
 import {
   type JestConfig,
   jestConfigSchema,
@@ -32,60 +34,58 @@ const savedConfig = () => {
   return { config: value?.config };
 };
 
-const burstci =
-  (config: ConfigInput = {}) =>
-  async (): Promise<JestConfig> => {
-    const { userConfig } = await resolveUserConfig({ config });
-    const saved = savedConfig();
-    if (saved.config) return saved.config;
-    const root = path.resolve(userConfig.rootDir ?? process.cwd());
-    const { plan } = createPlan({ cwd: root, projectRoot: root });
-    reportPlan({ plan });
-    const selection = plan.runAll
-      ? {}
-      : {
-          testPathIgnorePatterns: [
-            ...(userConfig.testPathIgnorePatterns ?? ["/node_modules/"]),
-            ...plan.skippedTests.map(
-              (testFile) => `^${escapeRegExp({ text: path.join(plan.root, testFile) }).escaped}$`,
-            ),
-          ],
-          passWithNoTests: true,
-        };
-    const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
-    const recordingConfig = recording
-      ? {
-          testEnvironment: path.join(__dirname, "environment.js"),
-          testEnvironmentOptions: {
-            ...userConfig.testEnvironmentOptions,
-            burstciBaseEnvironment: userConfig.testEnvironment ?? "node",
-          },
-          reporters: [
-            ...(userConfig.reporters ?? ["default"]),
-            path.join(__dirname, "reporter.js"),
-          ],
-        }
-      : {};
-    const finalConfig = { ...userConfig, ...selection, ...recordingConfig };
-    if (recording)
-      jestEnvironment.write({
-        values: {
-          BURSTCI_RECORDING_DIRECTORY: recording.recordingDirectory,
-          BURSTCI_RECORDER_PATH: recorderPath,
+const optionsSchema = z.object({ mode: z.string().optional() }).default({});
+
+const burstci = (config: ConfigInput, options: { mode: Mode }) => async (): Promise<JestConfig> => {
+  const { userConfig } = await resolveUserConfig({ config });
+  const saved = savedConfig();
+  if (saved.config) return saved.config;
+  const root = path.resolve(userConfig.rootDir ?? process.cwd());
+  const { mode } = optionsSchema.parse(options);
+  const { plan } = createPlan({ cwd: root, projectRoot: root, mode });
+  reportPlan({ plan });
+  const selection = plan.runAll
+    ? {}
+    : {
+        testPathIgnorePatterns: [
+          ...(userConfig.testPathIgnorePatterns ?? ["/node_modules/"]),
+          ...plan.skippedTests.map(
+            (testFile) => `^${escapeRegExp({ text: path.join(plan.root, testFile) }).escaped}$`,
+          ),
+        ],
+        passWithNoTests: true,
+      };
+  const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
+  const recordingConfig = recording
+    ? {
+        testEnvironment: path.join(__dirname, "environment.js"),
+        testEnvironmentOptions: {
+          ...userConfig.testEnvironmentOptions,
+          burstciBaseEnvironment: userConfig.testEnvironment ?? "node",
         },
-      });
+        reporters: [...(userConfig.reporters ?? ["default"]), path.join(__dirname, "reporter.js")],
+      }
+    : {};
+  const finalConfig = { ...userConfig, ...selection, ...recordingConfig };
+  if (recording)
     jestEnvironment.write({
       values: {
-        BURSTCI_JEST_STATE: JSON.stringify({
-          root: plan.root,
-          project: plan.project,
-          shouldRecord: plan.shouldRecord,
-          recordingDirectory: recording?.recordingDirectory ?? "",
-          config: finalConfig,
-        }),
+        BURSTCI_RECORDING_DIRECTORY: recording.recordingDirectory,
+        BURSTCI_RECORDER_PATH: recorderPath,
       },
     });
-    return finalConfig;
-  };
+  jestEnvironment.write({
+    values: {
+      BURSTCI_JEST_STATE: JSON.stringify({
+        root: plan.root,
+        project: plan.project,
+        shouldRecord: plan.shouldRecord,
+        recordingDirectory: recording?.recordingDirectory ?? "",
+        config: finalConfig,
+      }),
+    },
+  });
+  return finalConfig;
+};
 
 export = burstci;
