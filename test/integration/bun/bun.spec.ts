@@ -16,7 +16,7 @@ export const multiply = (left: number, right: number) => {
 
 describe("bun", () => {
   const workspace = createWorkspace({ name: "bun", node: "current" });
-  const run = ({ mode, isolate = false }: { mode: string; isolate?: boolean }) => {
+  const run = ({ mode, isolate = false }: { mode: "all" | "select"; isolate?: boolean }) => {
     const testFiles = fs
       .readdirSync(workspace.inside({ file: "test" }).filePath)
       .sort()

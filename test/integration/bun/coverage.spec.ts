@@ -30,7 +30,7 @@ const TESTS = {
 
 describe("bun coverage", () => {
   const workspace = createWorkspace({ name: "bun-coverage", node: "current" });
-  const run = ({ mode, coverage = true }: { mode: string; coverage?: boolean }) => {
+  const run = ({ mode, coverage = true }: { mode: "all" | "select"; coverage?: boolean }) => {
     const { output, status } = workspace.run({
       command: "bun",
       args: ["test", "--isolate", ...(coverage ? ["--coverage"] : [])],

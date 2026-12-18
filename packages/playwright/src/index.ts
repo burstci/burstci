@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Mode } from "@burstci/core";
+import { type Mode, modeOptionSchema } from "@burstci/core";
 import type { ReporterDescription } from "@playwright/test";
 import { z } from "zod";
 import { decide } from "./decide";
@@ -76,16 +76,16 @@ const reportersWithBurstci = ({
 };
 
 const optionsSchema = z
-  .object({ rootDir: z.string().optional(), mode: z.string().optional() })
-  .default({});
+  .object({ rootDir: z.string().optional(), mode: modeOptionSchema })
+  .prefault({});
 
 const burstci = <Config extends object>(
   config: Config,
   options: { rootDir?: string; mode: Mode },
 ): Config => {
-  const { rootDir, mode } = optionsSchema.parse(options);
+  const { rootDir, mode: modeOption } = optionsSchema.parse(options);
   const configDirectory = rootDir ?? callerDirectory().directory;
-  const { state } = decide({ configDirectory, mode });
+  const { state } = decide({ configDirectory, modeOption });
   const parsed = configSchema.parse(config);
   const setupProjects = new Set(
     (parsed.projects ?? []).flatMap((project) => [

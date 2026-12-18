@@ -20,7 +20,7 @@ describe.each(JEST_VERSIONS)("jest $version", ({ version, node }) => {
     mode,
     environment = {},
   }: {
-    mode: string;
+    mode: "all" | "select";
     environment?: Record<string, string>;
   }) => {
     const { output } = workspace.run({

@@ -16,7 +16,7 @@ const COUNTER = "export const count = (value: number) => value + 1\n";
 
 describe(`vitest ${VERSION} coverage`, () => {
   const workspace = createWorkspace({ name: "vitest-coverage", node: "current" });
-  const coverageRun = ({ mode }: { mode: string }) => {
+  const coverageRun = ({ mode }: { mode: "all" | "select" }) => {
     const { output, status } = workspace.run({
       command: "npx",
       args: ["vitest", "run", "--reporter=verbose", "--coverage"],

@@ -4,7 +4,7 @@ import { SUMMARY_LINE } from "./helpers/summary";
 
 describe("bun reads and failures", () => {
   const workspace = createWorkspace({ name: "bun-reads", node: "current" });
-  const run = ({ mode, failure = "" }: { mode: string; failure?: string }) => {
+  const run = ({ mode, failure = "" }: { mode: "all" | "select"; failure?: string }) => {
     const { output } = workspace.run({
       command: "bun",
       args: ["test"],

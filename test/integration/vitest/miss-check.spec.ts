@@ -5,7 +5,7 @@ import { runVitest, VITEST_VERSIONS } from "./helpers/session";
 
 describe.each(VITEST_VERSIONS)("vitest $version miss check", ({ version, node }) => {
   const workspace = createWorkspace({ name: `vitest-miss-check-${version}`, node });
-  const run = (options: { mode: string; environment?: Record<string, string> }) =>
+  const run = (options: { mode: "all" | "select"; environment?: Record<string, string> }) =>
     runVitest({ workspace, ...options });
   const check = ({ output }: { output: string }) => burstciLine({ output, label: "check" });
   const restore = () => {

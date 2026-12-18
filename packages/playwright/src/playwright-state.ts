@@ -1,4 +1,4 @@
-import { defineEnvironment, parseJson } from "@burstci/core";
+import { defineEnvironment, parseJson, planSchema } from "@burstci/core";
 import { z } from "zod";
 
 export const SERVER_MARK = "__burstci_server__";
@@ -18,7 +18,7 @@ export const playwrightEnvironment = defineEnvironment({
 export const playwrightStateSchema = z.object({
   root: z.string(),
   project: z.string(),
-  mode: z.string(),
+  mode: planSchema.shape.mode,
   runAll: z.boolean(),
   shouldRecord: z.boolean(),
   reason: z.string(),
