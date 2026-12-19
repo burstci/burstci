@@ -21,6 +21,20 @@ test('removing', () => {
 })
 `;
 
+const BLOCKING_TEST = `import fs from 'node:fs'
+import path from 'node:path'
+import { threadId } from 'node:worker_threads'
+import { test } from 'vitest'
+test('blocking', async () => {
+  const outputFile = path.join(String(process.env.BURSTCI_RECORDING_DIRECTORY), \`\${process.pid}-\${threadId}.jsonl\`)
+  fs.rmSync(outputFile, { force: true })
+  fs.mkdirSync(outputFile)
+  fs.readFileSync('src/blocked.json')
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  fs.rmSync(outputFile, { recursive: true })
+})
+`;
+
 describe("vitest 3.1.0 with a process that outlives the run", () => {
   const workspace = createWorkspace({ name: "vitest-late-writes", node: "oldest" });
 
@@ -50,5 +64,22 @@ describe("vitest 3.1.0 with a test that removes the recording directory", () => 
     const { output } = runVitest({ workspace, mode: "all" });
     expect(output).toContain("saving the record failed");
     expect(output).not.toContain("recorded dependencies");
+  });
+});
+
+describe("vitest 3.1.0 with a test that blocks its recording file", () => {
+  const workspace = createWorkspace({ name: "vitest-blocked-recording", node: "oldest" });
+
+  beforeAll(() => {
+    prepareVitestFixture({ workspace, version: "3.1.0" });
+    workspace.write({
+      files: { "test/blocking.test.ts": BLOCKING_TEST, "src/blocked.json": "{}\n" },
+    });
+    workspace.commit();
+  });
+
+  test("reports the failed write", () => {
+    const { output } = runVitest({ workspace, mode: "all" });
+    expect(output).toContain("recording problem: writing the recording failed");
   });
 });
