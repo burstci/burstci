@@ -1,21 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
-import { type Failure, failureSchema } from "../failure";
+import type { Failure } from "../failure";
 import { parseJson } from "../parse-json";
 import {
   DEPENDENCY_FIELDS,
   recordingLineSchema,
   type TestDependencies,
-  TRANSFORM_TARGET_PREFIX,
   testDependenciesSchema,
 } from "../record";
-import { FAILURE_FILE_EXTENSION } from "../recorder/writer";
+import { readFailures } from "./failures";
 import {
   createDependencyNormalizer,
   type NormalizedDependency,
   realPathOrSelf,
 } from "./normalize-dependency";
-import { GLOBAL_TARGET, targetKey } from "./targets";
+import { GLOBAL_TARGET, targetKey, transformedFile } from "./targets";
 
 type Attribution = { target: string; dependency: NormalizedDependency };
 
@@ -27,27 +26,6 @@ const readLines = ({ filePath }: { filePath: string }) =>
       const { value } = parseJson({ text, schema: recordingLineSchema });
       return value ? [value] : [];
     });
-
-const readFailures = ({
-  directory,
-  fileNames,
-}: {
-  directory: string;
-  fileNames: string[];
-}): { failures: Failure[] } => {
-  const failures = fileNames
-    .filter((fileName) => fileName.endsWith(FAILURE_FILE_EXTENSION))
-    .flatMap((fileName) =>
-      fs
-        .readFileSync(path.join(directory, fileName), "utf8")
-        .split("\n")
-        .flatMap((text) => {
-          const { value } = parseJson({ text, schema: failureSchema });
-          return value ? [value] : [];
-        }),
-    );
-  return { failures: [...new Map(failures.map((failure) => [failure.label, failure])).values()] };
-};
 
 const isRecordedDependency = (
   dependency: NormalizedDependency,
@@ -181,19 +159,26 @@ export const collectRecording = ({
     .map((fileName) =>
       collectProcess({ filePath: path.join(directory, fileName), root: realRoot, normalize }),
     );
-  const targets = byTarget({ attributions: processes.flatMap(({ attributions }) => attributions) });
-  const generated = byTarget({ attributions: processes.flatMap(({ generated }) => generated) });
-  const isTransform = ({ target }: { target: string }) =>
-    target.startsWith(TRANSFORM_TARGET_PREFIX);
-  const transformed = [...targets]
-    .filter(([target]) => isTransform({ target }))
-    .map(([target, dependencies]) => [target.slice(TRANSFORM_TARGET_PREFIX.length), dependencies]);
-  return {
-    tests: Object.fromEntries(
-      [...targets].filter(([target]) => target !== GLOBAL_TARGET && !isTransform({ target })),
+  const attributions = processes.flatMap((collected) => collected.attributions);
+  const transformAttributions = attributions.flatMap(({ target, dependency }) => {
+    const { filePath } = transformedFile({ target });
+    return filePath === undefined ? [] : [{ target: filePath, dependency }];
+  });
+  const targets = byTarget({
+    attributions: attributions.filter(
+      ({ target }) => transformedFile({ target }).filePath === undefined,
     ),
+  });
+  const generated = byTarget({
+    attributions: [
+      ...processes.flatMap((collected) => collected.generated),
+      ...transformAttributions,
+    ],
+  });
+  return {
+    tests: Object.fromEntries([...targets].filter(([target]) => target !== GLOBAL_TARGET)),
     global: targets.get(GLOBAL_TARGET) ?? testDependenciesSchema.parse({}),
-    generatedFiles: Object.fromEntries([...generated, ...transformed]),
+    generatedFiles: Object.fromEntries(generated),
     failures: readFailures({ directory, fileNames }).failures,
   };
 };
