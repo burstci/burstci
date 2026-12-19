@@ -85,7 +85,7 @@ const createEnvironment = ({ args }: { args: object[] }) => {
       configurable: true,
       value: async () => {
         await Reflect.apply(setup, environment, []);
-        await activate({ environment: active });
+        activate({ environment: active });
         Object.entries(environmentVariablesFor({ testPath })).forEach(([key, value]) => {
           savedVariables.set(key, process.env[key]);
           process.env[key] = value;

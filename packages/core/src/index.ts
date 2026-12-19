@@ -10,6 +10,7 @@ export {
   guardedAsync,
   type ReportFailure,
   withCleanup,
+  withCleanupAsync,
 } from "./failure";
 export {
   CALL_PROBE_NAME,
