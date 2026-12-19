@@ -121,8 +121,22 @@ describe.each(CORE_VERSIONS)("core selection on the $name Node", ({ name, node }
     expect(output).toContain("previous-failure");
   });
 
-  test("a test with a subprocess the tool could not record runs again", () => {
-    runner({ mode: "all", environment: { UNRECORDED_TEMPLATE: "1" } });
+  test.each<{ title: string; environment: Record<string, string> }>([
+    { title: "a program that is not Node", environment: { UNRECORDED_TEMPLATE: "1" } },
+    {
+      title: "a program found on PATH before node_modules/.bin",
+      environment: { UNRECORDED_COMMAND: "sh -c true" },
+    },
+    {
+      title: "a program inside a command substitution",
+      environment: { UNRECORDED_COMMAND: "true $(burstci-missing-program)" },
+    },
+    {
+      title: "an executable that cannot be read",
+      environment: { UNRECORDED_COMMAND: "./tools/unreadable-tool" },
+    },
+  ])("a test with a subprocess the tool could not record runs again: $title", ({ environment }) => {
+    runner({ mode: "all", environment });
     const { output, tests } = select();
     rerecord();
     expect(tests).toEqual(["test/template.test.mjs"]);

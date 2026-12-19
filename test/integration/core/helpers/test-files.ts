@@ -10,7 +10,8 @@ export const SHARED_TESTS = Array.from(
 
 const HOOKS_TEST = `import fs from 'node:fs'
 import { promisify } from 'node:util'
-import { exec, execFileSync, execSync, spawnSync } from 'node:child_process'
+import { exec, execFileSync, execSync, fork, spawnSync } from 'node:child_process'
+import path from 'node:path'
 import workerThreads from 'node:worker_threads'
 import assert from 'node:assert'
 
@@ -46,8 +47,14 @@ await promisify(exec)('true')
 assert.equal(await promisify(fs.exists)('src/template.txt'), true)
 execFileSync('true')
 execFileSync('true', { env: { PATH: process.env.PATH } })
-spawnSync('true x', ['y'])
+execFileSync('true', { env: {} })
+spawnSync('true x', ['y'], { env: { ...process.env, PATH: \`\${path.resolve('tools/bin')}:\${process.env.PATH}\` } })
+spawnSync('true', ['&&', 'true'], { shell: true })
 execSync('true ignored')
+execSync('LOCAL=1; LOCAL=1 true && true;')
+execSync('echo "a|b" \\'c|d\\' e\\\\ f > /dev/null 2>&1')
+execSync('echo $(true) \\\`true\\\` > /dev/null')
+await finished(fork('scripts/child-script'))
 fs.existsSync('fs')
 fs.existsSync('http://example.invalid/burstci')
 await finished(new workerThreads.Worker('1', { eval: true }))
@@ -68,8 +75,12 @@ execFileSync(process.execPath, ['scripts/generate-output.mjs'])
     "test/template.test.mjs": `import assert from 'node:assert'
 import fs from 'node:fs'
 assert.match(process.env.FAIL_TEMPLATE ? '' : fs.readFileSync('src/template.txt', 'utf8'), /template/)
-if (process.env.UNRECORDED_TEMPLATE)
-  fs.appendFileSync(\`\${process.env.BURSTCI_RECORDING_DIRECTORY}/unrecorded.jsonl\`, JSON.stringify({ tests: [import.meta.filename], dependencies: ['command:unrecorded subprocess'] }) + '\\n')
+const { execFileSync, execSync, spawnSync } = await import('node:child_process')
+if (process.env.UNRECORDED_TEMPLATE) {
+  execFileSync('/bin/sh', ['-c', 'exit 0'])
+  spawnSync('burstci-missing-program')
+}
+if (process.env.UNRECORDED_COMMAND) execSync(\`\${process.env.UNRECORDED_COMMAND} || true\`, { stdio: 'ignore' })
 `,
     "test/generated.test.mjs": `import assert from 'node:assert'
 import fs from 'node:fs'

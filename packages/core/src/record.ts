@@ -18,6 +18,8 @@ export const FORMAT_VERSION = 5;
 
 export const UNRECORDED_SUBPROCESS = "unrecorded subprocess";
 
+export const TRANSFORM_TARGET_PREFIX = "transform:";
+
 const functionIndices = z.array(z.number().int().nonnegative());
 
 export const callsSchema = z.record(z.string(), functionIndices);

@@ -20,6 +20,8 @@ const LIB = `import fs from 'node:fs'
 export const lib = () => fs.readFileSync(new URL('./cache.txt', import.meta.url), 'utf8')
 `;
 
+const UNREADABLE_EXECUTABLE = 0o711;
+
 const IGNORED = [
   "node_modules/",
   ".burstci/",
@@ -55,6 +57,9 @@ export const prepareCoreFixture = ({ workspace }: { workspace: Workspace }) => {
       "runner.mjs": fs.readFileSync(RUNNER, "utf8"),
       "scripts/generate-middle.mjs": GENERATE_MIDDLE,
       "scripts/generate-output.mjs": GENERATE_OUTPUT,
+      "scripts/child-script": "process.exitCode = 0\n",
+      "tools/bin/true x": "#!/usr/bin/env node\n",
+      "tools/unreadable-tool": "#!/bin/sh\n",
       "src/template.txt": "template\n",
       "src/shared.json": '{"shared":1}\n',
       "src/rewritten.txt": "rewritten\n",
@@ -79,5 +84,11 @@ export const prepareCoreFixture = ({ workspace }: { workspace: Workspace }) => {
     },
   });
   installBurstci({ workspace, packages: ["core"] });
+  workspace.write({
+    files: {
+      "node_modules/.bin/sh": "#!/usr/bin/env node\n",
+    },
+  });
+  fs.chmodSync(workspace.inside({ file: "tools/unreadable-tool" }).filePath, UNREADABLE_EXECUTABLE);
   workspace.commit();
 };

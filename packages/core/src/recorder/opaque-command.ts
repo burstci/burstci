@@ -1,0 +1,104 @@
+import fs from "node:fs";
+import path from "node:path";
+import { attempt, withCleanup } from "../failure";
+
+const NODE_PROGRAMS = new Set(["node", "npx", "npm", "pnpm", "pnpx", "yarn", "tsx", "ts-node"]);
+const ARGUMENT_ONLY_PROGRAMS = new Set([
+  "cat",
+  "cut",
+  "echo",
+  "false",
+  "getconf",
+  "grep",
+  "head",
+  "hostname",
+  "nproc",
+  "printf",
+  "sort",
+  "sysctl",
+  "tail",
+  "tr",
+  "true",
+  "uname",
+  "uniq",
+  "wc",
+  "which",
+]);
+const NODE_SCRIPT = /\.[cm]?js$/;
+const NODE_SHEBANG = /^#!.*\bnode\b/;
+const SHEBANG_BYTES = 128;
+const BROWSER_LAUNCHER = /[\\/]playwright-core[\\/]/;
+const APPLICATION_LAUNCHER = /\bElectron\.launch\b|[\\/]server[\\/]electron[\\/]/;
+const STACK_DEPTH = 50;
+
+const launchedBrowser = (): boolean => {
+  const limit = Error.stackTraceLimit;
+  Error.stackTraceLimit = STACK_DEPTH;
+  const stack = String(new Error().stack);
+  Error.stackTraceLimit = limit;
+  return BROWSER_LAUNCHER.test(stack) && !APPLICATION_LAUNCHER.test(stack);
+};
+
+const programFile = ({
+  program,
+  cwd,
+  searchPath,
+}: {
+  program: string;
+  cwd: string;
+  searchPath: string;
+}): { filePath?: string } => {
+  if (program.includes("/")) return { filePath: path.resolve(cwd, program) };
+  return {
+    filePath: searchPath
+      .split(path.delimiter)
+      .map((directory) => path.resolve(cwd, directory, program))
+      .find((filePath) => fs.existsSync(filePath)),
+  };
+};
+
+const readHead = ({ filePath }: { filePath: string }): string => {
+  const descriptor = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+  return withCleanup({
+    run: () => {
+      const head = Buffer.alloc(SHEBANG_BYTES);
+      const length = fs.readSync(descriptor, head, 0, SHEBANG_BYTES, 0);
+      return head.toString("utf8", 0, length);
+    },
+    cleanup: () => fs.closeSync(descriptor),
+  });
+};
+
+const hasNodeShebang = ({ filePath }: { filePath?: string }): boolean => {
+  if (filePath === undefined) return false;
+  const head = attempt({ run: () => readHead({ filePath }) });
+  return head.kind === "succeeded" && NODE_SHEBANG.test(head.value);
+};
+
+const recordable = ({
+  program,
+  cwd,
+  searchPath,
+}: {
+  program: string;
+  cwd: string;
+  searchPath: string;
+}): boolean =>
+  program === process.execPath ||
+  NODE_PROGRAMS.has(path.basename(program)) ||
+  ARGUMENT_ONLY_PROGRAMS.has(path.basename(program)) ||
+  NODE_SCRIPT.test(program) ||
+  hasNodeShebang(programFile({ program, cwd, searchPath }));
+
+export const isOpaqueCommand = ({
+  programs,
+  cwd,
+  searchPath,
+}: {
+  programs: ReadonlyArray<string>;
+  cwd: string;
+  searchPath: string;
+}): { opaque: boolean } => ({
+  opaque:
+    programs.some((program) => !recordable({ program, cwd, searchPath })) && !launchedBrowser(),
+});

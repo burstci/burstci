@@ -92,7 +92,7 @@ const install = () => {
   });
 };
 
-export const activate = async ({ environment }: { environment: ActiveEnvironment }) => {
+export const activate = ({ environment }: { environment: ActiveEnvironment }) => {
   if (!installation.installed) {
     installation.installed = true;
     install();
