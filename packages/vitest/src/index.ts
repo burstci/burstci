@@ -35,10 +35,10 @@ type SharedState = {
   configDependencies: Set<string>;
   finished: boolean;
   setup?: Promise<{ plan: Plan }>;
-  versionCheck?: Promise<{ supported: boolean }>;
 };
 
 const state: SharedState = { configDependencies: new Set(), finished: false };
+const { supported } = checkVersion();
 
 const vitestSchema = z.custom<Vitest>((value) => value instanceof Object);
 
@@ -146,8 +146,6 @@ const optionsSchema = z
 const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
   name: "burstci",
   config: async (config) => {
-    state.versionCheck ??= checkVersion();
-    const { supported } = await state.versionCheck;
     if (!supported) return {};
     inlineProjects({ config }).projects.forEach((project) => {
       const plugins = inlineProjectSchema.parse(project).plugins ?? [];
