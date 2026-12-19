@@ -17,9 +17,11 @@ import {
   tsconfigDirectories,
 } from "./rules";
 
+type Changes = { changedFiles: Set<string>; changedPackageNames: Set<string> };
+
 export type Selection =
-  | { runAll: true; reason: string; changedFiles: Set<string> }
-  | { runAll: false; tests: Map<string, Reason>; changedFiles: Set<string> };
+  | ({ runAll: true; reason: string } & Changes)
+  | ({ runAll: false; tests: Map<string, Reason> } & Changes);
 
 const mainProcessOnlyFiles = ({ record }: { record: RecordData }): { files: Set<string> } => {
   const readByTests = new Set(
@@ -123,12 +125,14 @@ export const selectTests = ({
       .map((filePath) => parentDirectory({ filePath }).directory),
     ...tsconfigDirectorySet,
   ]);
+  const packages = packageChanges({ changedFiles, record, snapshot });
+  const changes = { changedFiles, changedPackageNames: packages.changedPackageNames };
   const { reason } = runAllReason({
     changedFiles,
     mainProcessFiles: mainProcessOnlyFiles({ record }).files,
     configDirectories,
   });
-  if (reason !== undefined) return { selection: { runAll: true, reason, changedFiles } };
+  if (reason !== undefined) return { selection: { runAll: true, reason, ...changes } };
   const { directories: packageDirectories } = packageDirectoriesOf({ tree: recordedTree });
   const context: SelectionContext = {
     record,
@@ -147,7 +151,7 @@ export const selectTests = ({
     tsconfigPrefixes: [...tsconfigDirectorySet]
       .filter((directory) => directory !== "")
       .map((directory) => `${directory}/`),
-    ...packageChanges({ changedFiles, record, snapshot }),
+    ...packages,
     packageDirectories,
     ...functionChangesOf({ record, changedFiles, currentTree, root }),
     usePreviousFailures,
@@ -166,6 +170,6 @@ export const selectTests = ({
     )
     .map((filePath) => [filePath, { kind: "new", subject: "" }] as const);
   return {
-    selection: { runAll: false, tests: new Map([...recordedTests, ...newTests]), changedFiles },
+    selection: { runAll: false, tests: new Map([...recordedTests, ...newTests]), ...changes },
   };
 };

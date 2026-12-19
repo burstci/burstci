@@ -6,7 +6,6 @@ import { attempt } from "./failure";
 import { repositoryRoot } from "./git";
 import { selectTests } from "./select/index";
 import { reasonKindSchema } from "./select/reason-kinds";
-import { packageChanges } from "./select/rules";
 import { takeSnapshot } from "./snapshot";
 import { loadLatestRecord } from "./store/index";
 
@@ -92,10 +91,7 @@ const selectFromRecord = ({
           ? ("modified" as const)
           : ("removed" as const),
     })),
-    changedPackages: [
-      ...packageChanges({ changedFiles: selection.changedFiles, record, snapshot })
-        .changedPackageNames,
-    ].sort(),
+    changedPackages: [...selection.changedPackageNames].sort(),
     recordCommitSha,
     recordCreatedAt: record.createdAt,
   };
