@@ -33,17 +33,13 @@ const terminalLines = ({ plan }: { plan: Plan }): { lines: string[] } => {
 };
 
 const AI_GUIDE =
-  "For AI review: the selection report JSON below holds why each test file ran or was skipped. Check it for missed tests (skipped here, failing in a run of every test on the same commit) and for tests run without need.";
+  "For AI review: the table and the skipped list below show why each test file ran or was skipped, and the selection report JSON holds the rest of the report. Check them for missed tests (skipped here, failing in a run of every test on the same commit) and for tests run without need.";
 
 const reportDetails = ({ report }: { report: SelectionReport }): { markdown: string } => {
-  const shown = {
-    ...report,
-    changedFiles: report.changedFiles.slice(0, SKIPPED_IN_SUMMARY),
-    selectedTests: report.selectedTests.slice(0, SHOWN_IN_SUMMARY),
-    skippedTests: report.skippedTests.slice(0, SKIPPED_IN_SUMMARY),
-  };
+  const { selectedTests, skippedTests, ...rest } = report;
+  const shown = { ...rest, changedFiles: report.changedFiles.slice(0, SKIPPED_IN_SUMMARY) };
   return {
-    markdown: `\n\n<details><summary>Selection report JSON (lists cut to ${SHOWN_IN_SUMMARY} selected and ${SKIPPED_IN_SUMMARY} skipped tests and changed files; the full JSON is in the job log after "${REPORT_LOG_MARKER.trim()}")</summary>\n\n\`\`\`json\n${JSON.stringify(shown, null, 1)}\n\`\`\`\n</details>`,
+    markdown: `\n\n<details><summary>Selection report JSON (without the test lists shown above, and changed files cut to ${SKIPPED_IN_SUMMARY}; the full JSON is in the job log after "${REPORT_LOG_MARKER.trim()}")</summary>\n\n\`\`\`json\n${JSON.stringify(shown, null, 1)}\n\`\`\`\n</details>`,
   };
 };
 

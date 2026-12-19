@@ -122,6 +122,10 @@ describe.each(CORE_VERSIONS)("core selection report on the $name Node", ({ name,
     const { text } = session.summaryText();
     expect(text).toContain("For AI review");
     expect(text).toContain("<summary>Selection report JSON");
+    expect(text).toContain(
+      "| test/generated.test.mjs | generated:gen/output.txt <- src/template.txt |",
+    );
+    expect(text).not.toContain('"skippedTests"');
   });
 
   test("the published JSON Schema matches the report format", () => {
