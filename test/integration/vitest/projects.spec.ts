@@ -40,6 +40,14 @@ import burstci from '@burstci/vitest'
 export default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { projects: ['broken'] } })
 `;
 
+const ONE_PROJECT_WITH_PLUGIN = `import { defineConfig } from 'vitest/config'
+import burstci from '@burstci/vitest'
+export default defineConfig({ test: { projects: [
+  { plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { name: 'tracked', include: ['test/a.test.ts'] } },
+  { test: { name: 'untracked', include: ['test/b.test.ts', 'test/c.test.ts'] } },
+] } })
+`;
+
 describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
   "vitest $version projects",
   ({ version, node }) => {
@@ -67,6 +75,7 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
             "import { test, expect } from 'vitest'\nimport { b } from '../../src/b'\ntest('uses', () => expect(b()).toBeGreaterThan(0))\n",
           "suite/test/plain.test.ts": "import { test } from 'vitest'\ntest('plain', () => {})\n",
           "vitest.broken.config.ts": BROKEN_PROJECTS,
+          "vitest.one-plugin.config.ts": ONE_PROJECT_WITH_PLUGIN,
           "broken/vitest.config.ts": "throw new Error('broken project config')\n",
         },
       });
@@ -129,6 +138,15 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
       expect(output).toContain(
         "ran every test in projects loaded from their own config files, because a --reporter option replaced",
       );
+    });
+
+    test("a project without the plugin keeps all its tests", () => {
+      const args = ["--config", "vitest.one-plugin.config.ts"];
+      run({ mode: "all", args });
+      workspace.append({ file: "src/a.ts", content: "// x\n" });
+      const { tests } = run({ mode: "select", args });
+      restore();
+      expect(tests).toEqual(["test/a.test.ts", ...READING_DATA]);
     });
 
     test("inline projects under a root plugin run only the affected tests", () => {
