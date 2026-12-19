@@ -1,6 +1,7 @@
 import { constructible } from "@burstci/core";
 import { z } from "zod";
 import { activate, deactivate } from "./file-hooks";
+import { closeOpenRuntime, trackOpenRuntime } from "./open-runtime";
 import { writeRecording } from "./recording-file";
 import { jestRecordingEnvironment } from "./shared-state";
 
@@ -55,6 +56,12 @@ const createRuntime = ({ args }: { args: Array<object | string> }) => {
     },
   };
   const savedVariables = new Map<string, string | undefined>();
+  trackOpenRuntime({
+    close: () => {
+      deactivate({ recorder });
+      restoreVariables({ saved: savedVariables });
+    },
+  });
   activate({ recorder });
   Object.entries(environmentVariablesFor({ testPath })).forEach(([key, value]) => {
     savedVariables.set(key, process.env[key]);
@@ -65,8 +72,7 @@ const createRuntime = ({ args }: { args: Array<object | string> }) => {
   return Object.defineProperty(runtime, "teardown", {
     configurable: true,
     value: () => {
-      deactivate({ recorder });
-      restoreVariables({ saved: savedVariables });
+      closeOpenRuntime();
       writeRecording({ testPath, dependencies });
       Reflect.apply(teardown, runtime, []);
     },

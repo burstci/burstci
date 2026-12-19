@@ -19,6 +19,22 @@ module.exports = class extends Runtime {
   }
 }
 `;
+const SORTED_SEQUENCER = `const Sequencer = require('@jest/test-sequencer').default
+module.exports = class extends Sequencer {
+  sort(tests) {
+    return [...tests].sort((left, right) => left.path.localeCompare(right.path))
+  }
+}
+`;
+const BROKEN_SETUP_CONFIG = `module.exports = require('@burstci/jest')({
+  globalTeardown: '<rootDir>/teardown.js',
+  testSequencer: '<rootDir>/sequencer.js',
+  projects: [
+    { displayName: 'broken', setupFiles: ['<rootDir>/test/broken-setup.js'], testMatch: ['<rootDir>/test/*.broken.js'] },
+    { displayName: 'plain', setupFiles: ['<rootDir>/test/setup.js'], testMatch: ['<rootDir>/test/*.test.js'] },
+  ],
+}, { mode: process.env.FIXTURE_MODE })
+`;
 
 describe.each(JEST_VERSIONS)("jest $version runtime", ({ version, node, runtimeOption }) => {
   const workspace = createWorkspace({ name: `jest-runtime-${version}`, node });
@@ -88,5 +104,27 @@ describe.each(JEST_VERSIONS)("jest $version runtime", ({ version, node, runtimeO
     restore();
     expect(output).toContain("custom runtime in use");
     expect(output).toContain("recorded dependencies of 2 test files");
+  });
+
+  test("a setup file that throws leaves nothing behind for later tests", () => {
+    workspace.write({
+      files: {
+        "jest.config.js": BROKEN_SETUP_CONFIG,
+        "sequencer.js": SORTED_SEQUENCER,
+        "teardown.js":
+          "module.exports = () => process.stdout.write(`teardown sees ${process.env.BURSTCI_CURRENT_TESTS ?? 'no test'}\\n`)\n",
+        "test/broken-setup.js": "throw new Error('broken setup')\n",
+        "test/a.broken.js": "test('first', () => {})\n",
+        "test/z.broken.js": "test('last', () => {})\n",
+      },
+    });
+    const { output } = workspace.run({
+      command: "npx",
+      args: ["jest", "--runInBand"],
+      environment: { FIXTURE_MODE: "all" },
+    });
+    restore();
+    expect(output).toContain("broken setup");
+    expect(output).toContain("teardown sees no test");
   });
 });
