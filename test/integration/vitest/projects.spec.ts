@@ -30,6 +30,11 @@ import burstci from '@burstci/vitest'
 export default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { reporters: ['default'], projects: ['extra'] } })
 `;
 
+const BROKEN_PROJECTS = `import { defineConfig } from 'vitest/config'
+import burstci from '@burstci/vitest'
+export default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { projects: ['broken'] } })
+`;
+
 describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
   "vitest $version projects",
   ({ version, node }) => {
@@ -50,6 +55,8 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
           "extra/vitest.config.ts":
             "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { name: 'extra', include: ['*.spec.ts'] } })\n",
           "extra/one.spec.ts": "import { test } from 'vitest'\ntest('one', () => {})\n",
+          "vitest.broken.config.ts": BROKEN_PROJECTS,
+          "broken/vitest.config.ts": "throw new Error('broken project config')\n",
         },
       });
       workspace.commit();
@@ -69,10 +76,21 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
       expect(output).toContain("recorded dependencies of 1 test files");
     });
 
-    test("projects that are only config files still record with a reporter on the command line", () => {
+    test("projects that are only config files skip the record with a reporter on the command line", () => {
       const { output } = run({ mode: "all", args: ["--config", "vitest.files.config.ts"] });
-      expect(output).toContain("saving the record without test results");
-      expect(output).toContain("recorded dependencies of 1 test files");
+      expect(output).toContain("did not save the record, because a --reporter option replaced");
+      expect(output).not.toContain("recorded dependencies");
+    });
+
+    test("a project config that fails to load saves no record and blames no reporter", () => {
+      const { output } = workspace.run({
+        command: "npx",
+        args: ["vitest", "run", "--config", "vitest.broken.config.ts"],
+        environment: { FIXTURE_MODE: "all" },
+      });
+      expect(output).toContain("broken project config");
+      expect(output).not.toContain("recorded dependencies");
+      expect(output).not.toContain("--reporter");
     });
 
     test("inline projects under a root plugin run only the affected tests", () => {
