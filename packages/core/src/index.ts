@@ -45,5 +45,6 @@ export {
   saveRecording,
 } from "./recording/index";
 export { reportMissCheck } from "./recording/miss-check";
-export { reportPlan } from "./report";
+export { reportPlan } from "./report/index";
+export { selectionReportJsonSchema } from "./report/selection-report-schema";
 export { loadLatestRecord, storeDirectory } from "./store/index";

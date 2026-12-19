@@ -1,5 +1,6 @@
 import type { FunctionChange } from "../functions/changed-functions";
 import { type RecordData, type TestDependencies, UNRECORDED_SUBPROCESS } from "../record";
+import type { Reason } from "./reason-kinds";
 import { listingChange, packageNameOf, type TreeView } from "./rules";
 
 export type SelectionContext = {
@@ -70,7 +71,7 @@ const changedFileReason = ({
   testFile: string;
   dependencies: TestDependencies;
   filePath: string;
-}): { reason?: string } => {
+}): { reason?: Reason } => {
   const change = context.functionChanges.get(filePath);
   if (
     change === undefined ||
@@ -78,11 +79,13 @@ const changedFileReason = ({
     !dependencies.instrumentedFiles.includes(filePath) ||
     dependencies.commands.length > 0
   )
-    return { reason: `read:${filePath}` };
+    return { reason: { kind: "read", subject: filePath } };
   const calledIndex = (context.record.calls[testFile][filePath] ?? []).find(
     (index) => context.coverWholeFiles || change.indices.has(index),
   );
-  return calledIndex === undefined ? {} : { reason: `function:${filePath}#${calledIndex}` };
+  return calledIndex === undefined
+    ? {}
+    : { reason: { kind: "function", subject: `${filePath}#${calledIndex}` } };
 };
 
 const readFileReason = ({
@@ -95,23 +98,25 @@ const readFileReason = ({
   testFile: string;
   dependencies: TestDependencies;
   filePath: string;
-}): { reason?: string } => {
+}): { reason?: Reason } => {
   if (context.recorded.tree.has(filePath) || context.current.tree.has(filePath))
     return context.changedFiles.has(filePath)
       ? changedFileReason({ context, testFile, dependencies, filePath })
       : {};
   if (Object.hasOwn(context.record.generatedFiles, filePath)) {
     const { cause } = generatedFileChange({ context, filePath, visited: new Set() });
-    return cause === undefined ? {} : { reason: `generated:${filePath} <- ${cause}` };
+    return cause === undefined
+      ? {}
+      : { reason: { kind: "generated", subject: `${filePath} <- ${cause}` } };
   }
   const { directory } = ownerPackage({ context, filePath });
   return context.changedDirectories.has(directory) && !filePath.startsWith("node_modules")
-    ? { reason: `owner:${directory} via ${filePath}` }
+    ? { reason: { kind: "owner", subject: `${directory} via ${filePath}` } }
     : {};
 };
 
-const firstReason = (checks: Array<() => { reason?: string }>): { reason?: string } =>
-  checks.reduce<{ reason?: string }>(
+const firstReason = (checks: Array<() => { reason?: Reason }>): { reason?: Reason } =>
+  checks.reduce<{ reason?: Reason }>(
     (found, check) => (found.reason === undefined ? check() : found),
     {},
   );
@@ -124,26 +129,29 @@ export const reasonToRun = ({
   context: SelectionContext;
   testFile: string;
   dependencies: TestDependencies;
-}): { reason?: string } => {
+}): { reason?: Reason } => {
   const readFiles = dependencies.readFiles;
   return firstReason([
-    () => (context.changedFiles.has(testFile) ? { reason: "self" } : {}),
+    () => (context.changedFiles.has(testFile) ? { reason: { kind: "self", subject: "" } } : {}),
     () => {
       const directory = [...context.configDirectories].find((configDirectory) =>
         testFile.startsWith(`${configDirectory}/`),
       );
-      return directory === undefined ? {} : { reason: `config:${directory}` };
+      return directory === undefined ? {} : { reason: { kind: "config", subject: directory } };
     },
     () =>
       context.usePreviousFailures && context.record.failedTests.includes(testFile)
-        ? { reason: "previous-failure" }
+        ? { reason: { kind: "previous-failure", subject: "" } }
         : {},
-    () => (dependencies.commands.includes(UNRECORDED_SUBPROCESS) ? { reason: "subprocess" } : {}),
+    () =>
+      dependencies.commands.includes(UNRECORDED_SUBPROCESS)
+        ? { reason: { kind: "subprocess", subject: "" } }
+        : {},
     () => {
       const filePath = readFiles.find((readFile) =>
         context.tsconfigPrefixes.some((prefix) => readFile.startsWith(prefix)),
       );
-      return filePath === undefined ? {} : { reason: `tsconfig:${filePath}` };
+      return filePath === undefined ? {} : { reason: { kind: "tsconfig", subject: filePath } };
     },
     ...readFiles.map(
       (filePath) => () => readFileReason({ context, testFile, dependencies, filePath }),
@@ -155,7 +163,7 @@ export const reasonToRun = ({
           context.anyPackageChanged ||
           context.changedPackageNames.has(packageNameOf({ packageId: candidate }).name),
       );
-      return packageId === undefined ? {} : { reason: `package:${packageId}` };
+      return packageId === undefined ? {} : { reason: { kind: "package", subject: packageId } };
     },
     () => {
       const filePath = readFiles.find((readFile) =>
@@ -163,7 +171,7 @@ export const reasonToRun = ({
           (directory) => directory === "." || readFile.startsWith(`${directory}/`),
         ),
       );
-      return filePath === undefined ? {} : { reason: `resolve:${filePath}` };
+      return filePath === undefined ? {} : { reason: { kind: "resolve", subject: filePath } };
     },
   ]);
 };

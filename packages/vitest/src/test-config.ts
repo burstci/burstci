@@ -23,7 +23,7 @@ export const testConfig = async ({
     (testFile) =>
       escapeGlob({ pattern: path.relative(testDirectory, path.join(plan.root, testFile)) }).escaped,
   );
-  const changedFiles = plan.changedFiles.map((filePath) => path.join(plan.root, filePath));
+  const changedFiles = plan.changedFiles.map(({ filePath }) => path.join(plan.root, filePath));
   return {
     test: {
       exclude: [...(userTest.exclude ?? configDefaults.exclude), ...skipped],
