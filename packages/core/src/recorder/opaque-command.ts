@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { attempt, withCleanup } from "../failure";
 
 const NODE_PROGRAMS = new Set(["node", "npx", "npm", "pnpm", "pnpx", "yarn", "tsx", "ts-node"]);
 const ARGUMENT_ONLY_PROGRAMS = new Set([
@@ -25,13 +26,11 @@ const ARGUMENT_ONLY_PROGRAMS = new Set([
 ]);
 const NODE_SCRIPT = /\.[cm]?js$/;
 const NODE_SHEBANG = /^#!.*\bnode\b/;
-const SHELL_SEPARATOR = /&&|\|\||[;|&\n]/;
-const ASSIGNMENT = /^\w+=/;
 const SHEBANG_BYTES = 128;
 const BROWSER_LAUNCHER = "/playwright-core/";
 const STACK_DEPTH = 50;
 
-const launchedByBrowserTool = (): boolean => {
+const launchedBrowser = (): boolean => {
   const limit = Error.stackTraceLimit;
   Error.stackTraceLimit = STACK_DEPTH;
   const stack = String(new Error().stack);
@@ -39,60 +38,66 @@ const launchedByBrowserTool = (): boolean => {
   return stack.includes(BROWSER_LAUNCHER);
 };
 
-const programFile = ({ program, cwd }: { program: string; cwd: string }): { filePath?: string } => {
+const programFile = ({
+  program,
+  cwd,
+  searchPath,
+}: {
+  program: string;
+  cwd: string;
+  searchPath: string;
+}): { filePath?: string } => {
   if (program.includes("/")) return { filePath: path.resolve(cwd, program) };
-  const directories = [
-    path.join(cwd, "node_modules", ".bin"),
-    ...String(process.env.PATH).split(path.delimiter),
-  ];
   return {
-    filePath: directories
-      .map((directory) => path.join(directory, program))
+    filePath: searchPath
+      .split(path.delimiter)
+      .map((directory) => path.resolve(cwd, directory, program))
       .find((filePath) => fs.existsSync(filePath)),
   };
 };
 
-const hasNodeShebang = ({ filePath }: { filePath?: string }): boolean => {
-  if (filePath === undefined || fs.statSync(filePath, { throwIfNoEntry: false })?.isFile() !== true)
-    return false;
-  const descriptor = fs.openSync(filePath, "r");
-  const head = Buffer.alloc(SHEBANG_BYTES);
-  const length = fs.readSync(descriptor, head, 0, SHEBANG_BYTES, 0);
-  fs.closeSync(descriptor);
-  return NODE_SHEBANG.test(head.toString("utf8", 0, length));
+const readHead = ({ filePath }: { filePath: string }): string => {
+  const descriptor = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+  return withCleanup({
+    run: () => {
+      const head = Buffer.alloc(SHEBANG_BYTES);
+      const length = fs.readSync(descriptor, head, 0, SHEBANG_BYTES, 0);
+      return head.toString("utf8", 0, length);
+    },
+    cleanup: () => fs.closeSync(descriptor),
+  });
 };
 
-const recordable = ({ program, cwd }: { program: string; cwd: string }): boolean =>
+const hasNodeShebang = ({ filePath }: { filePath?: string }): boolean => {
+  if (filePath === undefined) return false;
+  const head = attempt({ run: () => readHead({ filePath }) });
+  return head.kind === "succeeded" && NODE_SHEBANG.test(head.value);
+};
+
+const recordable = ({
+  program,
+  cwd,
+  searchPath,
+}: {
+  program: string;
+  cwd: string;
+  searchPath: string;
+}): boolean =>
   program === process.execPath ||
   NODE_PROGRAMS.has(path.basename(program)) ||
   ARGUMENT_ONLY_PROGRAMS.has(path.basename(program)) ||
   NODE_SCRIPT.test(program) ||
-  hasNodeShebang(programFile({ program, cwd }));
-
-const shellPrograms = ({ command }: { command: string }): { programs: string[] } => ({
-  programs: command
-    .split(SHELL_SEPARATOR)
-    .map((segment) =>
-      segment
-        .trim()
-        .split(/\s+/)
-        .find((word) => !ASSIGNMENT.test(word)),
-    )
-    .filter((program): program is string => program !== undefined && program !== ""),
-});
+  hasNodeShebang(programFile({ program, cwd, searchPath }));
 
 export const isOpaqueCommand = ({
-  file,
-  args,
+  programs,
   cwd,
+  searchPath,
 }: {
-  file: string;
-  args: ReadonlyArray<string>;
+  programs: ReadonlyArray<string>;
   cwd: string;
-}): { opaque: boolean } => {
-  const { programs } =
-    args.length === 0 && /\s/.test(file) ? shellPrograms({ command: file }) : { programs: [file] };
-  return {
-    opaque: programs.some((program) => !recordable({ program, cwd })) && !launchedByBrowserTool(),
-  };
-};
+  searchPath: string;
+}): { opaque: boolean } => ({
+  opaque:
+    programs.some((program) => !recordable({ program, cwd, searchPath })) && !launchedBrowser(),
+});
