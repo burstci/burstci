@@ -2,7 +2,7 @@ const INNERMOST_SUBSTITUTION = /\$\(([^()]*)\)|`([^`]*)`/;
 const SUBSTITUTED = "\u0002";
 const COMMAND_BREAK = "\u0000";
 const WORD_BREAK = "\u0001";
-const TOKEN = /'[^']*'|"(?:\\.|[^"\\])*"|\\.|&&|\|\||[;|()\n]|(?:[<>]&|&>|[^\s'"\\;|&()])+|&|\s+/gs;
+const TOKEN = /'[^']*'|"(?:\\.|[^"\\])*"|\\.|&&|\|\||[;|()\n]|(?:[<>]&|&>|[^\s'"\\;|&()])+|&|[^\S\n]+/gs;
 const ASSIGNMENT = /^\w+=/;
 const REDIRECTION = /^(?:\d+|&)?[<>]/;
 const REDIRECTION_WITHOUT_TARGET = /^(?:\d+|&)?[<>]+&?$/;
