@@ -5,7 +5,7 @@ import { modeSchema } from "./environment";
 import { attempt } from "./failure";
 import { repositoryRoot } from "./git";
 import { selectTests } from "./select/index";
-import { packageChanges } from "./select/rules";
+import { reasonKindSchema } from "./select/reason-kinds";
 import { takeSnapshot } from "./snapshot";
 import { loadLatestRecord } from "./store/index";
 
@@ -38,10 +38,14 @@ export const planSchema = z.object({
   runAll: z.boolean(),
   shouldRecord: z.boolean(),
   reason: z.string(),
-  selectedTests: z.array(z.tuple([z.string(), z.string()])),
+  selectedTests: z.array(
+    z.object({
+      testFile: z.string(),
+      reason: z.object({ kind: reasonKindSchema, subject: z.string() }),
+    }),
+  ),
   skippedTests: z.array(z.string()),
-  changedFiles: z.array(z.string()),
-  fileChanges: z.array(fileChangeSchema),
+  changedFiles: z.array(fileChangeSchema),
   changedPackages: z.array(z.string()),
   recordCommitSha: z.string().optional(),
   recordCreatedAt: z.string().optional(),
@@ -74,11 +78,9 @@ const selectFromRecord = ({
     root: base.root,
     coverWholeFiles,
   });
-  const changedFiles = [...selection.changedFiles].sort();
   const recordCommitSha = record.commitSha;
   const changes = {
-    changedFiles,
-    fileChanges: changedFiles.map((filePath) => ({
+    changedFiles: [...selection.changedFiles].sort().map((filePath) => ({
       filePath,
       change: !Object.hasOwn(record.tree, filePath)
         ? ("added" as const)
@@ -86,10 +88,7 @@ const selectFromRecord = ({
           ? ("modified" as const)
           : ("removed" as const),
     })),
-    changedPackages: [
-      ...packageChanges({ changedFiles: selection.changedFiles, record, snapshot })
-        .changedPackageNames,
-    ].sort(),
+    changedPackages: [...selection.changedPackageNames].sort(),
     recordCommitSha,
     recordCreatedAt: record.createdAt,
   };
@@ -111,11 +110,13 @@ const selectFromRecord = ({
       ...changes,
       runAll: false,
       shouldRecord: false,
-      selectedTests: [...selection.tests].filter(([testFile]) => inProject(testFile)),
+      selectedTests: [...selection.tests]
+        .filter(([testFile]) => inProject(testFile))
+        .map(([testFile, reason]) => ({ testFile, reason })),
       skippedTests: Object.keys(record.tests)
         .filter((testFile) => inProject(testFile) && !selection.tests.has(testFile))
         .sort(),
-      reason: `only tests related to the ${changedFiles.length} files changed since record ${recordCommitSha.slice(0, 10)}`,
+      reason: `only tests related to the ${selection.changedFiles.size} files changed since record ${recordCommitSha.slice(0, 10)}`,
     },
   };
 };
@@ -131,17 +132,31 @@ export const createPlan = ({
   coverWholeFiles?: boolean;
   modeOption: ModeOption;
 }): { plan: Plan } => {
-  const { root } = repositoryRoot({ cwd });
-  const base = {
-    root,
-    project: path.relative(root, fs.realpathSync(projectRoot)),
+  const repository = attempt({ run: () => repositoryRoot({ cwd }) });
+  const shared = {
     mode: modeOption.mode,
     modeSource: modeOption.problem ? ("fallback" as const) : ("option" as const),
     selectedTests: [],
     skippedTests: [],
     changedFiles: [],
-    fileChanges: [],
     changedPackages: [],
+  };
+  if (repository.kind === "failed")
+    return {
+      plan: {
+        ...shared,
+        root: path.resolve(cwd),
+        project: "",
+        runAll: true,
+        shouldRecord: false,
+        reason: `running all tests without recording: ${path.resolve(cwd)} is not inside a git repository`,
+      },
+    };
+  const { root } = repository.value;
+  const base = {
+    ...shared,
+    root,
+    project: path.relative(root, fs.realpathSync(projectRoot)),
   };
   if (modeOption.problem)
     return {

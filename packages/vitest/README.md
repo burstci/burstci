@@ -26,6 +26,7 @@ export default defineConfig({
 
 `mode` is required; see [Mode](../../README.md#mode) for what each value does.
 Keep running `vitest run` as before.
+With `test.projects`, the plugin in the root config also covers the inline projects.
 On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `XXX`. The variable name is up to you; burstci does not read it.
 
 ## Switching the mode from scripts

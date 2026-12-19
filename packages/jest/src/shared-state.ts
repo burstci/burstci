@@ -23,6 +23,7 @@ export const jestConfigSchema = z.looseObject({
   testEnvironment: z.string().optional(),
   testEnvironmentOptions: z.record(z.string(), z.json()).optional(),
   reporters: z.array(z.json()).optional(),
+  projects: z.array(z.union([z.string(), z.looseObject({})])).optional(),
 });
 
 export type JestConfig = z.infer<typeof jestConfigSchema>;

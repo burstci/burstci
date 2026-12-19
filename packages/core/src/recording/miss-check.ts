@@ -42,7 +42,9 @@ export const checkMisses = ({
     missCheck: {
       checked: true,
       failedTests: projectFailures,
-      missedTests: projectFailures.filter((testFile) => !selection.tests.has(testFile)),
+      missedTests: projectFailures.filter(
+        (testFile) => Object.hasOwn(previous.tests, testFile) && !selection.tests.has(testFile),
+      ),
       changedFileCount: selection.changedFiles.size,
       previousCommitSha: previous.commitSha,
     },

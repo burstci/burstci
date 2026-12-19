@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { planSchema } from "../plan";
-import { reasonKindSchema } from "./reason-kinds";
+import { reasonKindSchema } from "../select/reason-kinds";
 
 export const SKIPPED_BECAUSE =
   "None of the files, functions, directory listings, or packages the test used in the recorded run changed since the record.";
@@ -34,7 +34,10 @@ export const selectionReportSchema = z.object({
   schema: z.string().describe("URL of the JSON Schema of this report."),
   about: z.string().describe("What this file is and how to read it."),
   createdAt: z.string().describe("When burstci wrote this report (ISO 8601)."),
-  commitSha: z.string().describe("The commit checked out for this test run (HEAD)."),
+  commitSha: z
+    .string()
+    .optional()
+    .describe("The commit checked out for this test run (HEAD); absent without a commit."),
   run: runSchema.describe(
     "Where the test run ran; on GitHub Actions, the run, job, and pull request refs.",
   ),
@@ -58,7 +61,7 @@ export const selectionReportSchema = z.object({
     .optional()
     .describe("Commit of the record the selection compared against; absent without a record."),
   recordCreatedAt: z.string().optional().describe("When that record was made (ISO 8601)."),
-  changedFiles: planSchema.shape.fileChanges.describe(
+  changedFiles: planSchema.shape.changedFiles.describe(
     "Files whose content differs between the record and this checkout, compared by git blob hash.",
   ),
   changedPackages: z
