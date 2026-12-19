@@ -20,8 +20,8 @@
       "description": "When burstci wrote this report (ISO 8601)."
     },
     "commitSha": {
-      "type": "string",
-      "description": "The commit checked out for this test run (HEAD)."
+      "description": "The commit checked out for this test run (HEAD); absent without a commit.",
+      "type": "string"
     },
     "run": {
       "oneOf": [
@@ -262,7 +262,6 @@
     "schema",
     "about",
     "createdAt",
-    "commitSha",
     "run",
     "testTool",
     "project",

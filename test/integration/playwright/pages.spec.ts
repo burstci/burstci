@@ -114,6 +114,17 @@ describe.each(PLAYWRIGHT_VERSIONS)("playwright $version pages", ({ version, node
     expect(usersTests).toEqual(["usersone.spec.js", "userstwo.spec.js"]);
   });
 
+  test("many changed files still reach the workers", () => {
+    const notes = Object.fromEntries(
+      Array.from({ length: 3000 }, (_, index) => [
+        `notes/a-long-directory-name-for-notes/note-number-${index}.txt`,
+        "note\n",
+      ]),
+    );
+    const { tests } = changeAndSelect({ write: notes, append: { "web/a.js": "// x\n" } });
+    expect(tests).toEqual(["a.spec.js"]);
+  });
+
   test("all checks that a failed test would have been selected", () => {
     workspace.write({ files: { "tests/fixtures/x.json": '{"v":2}\n' } });
     const result = run({ mode: "all" });

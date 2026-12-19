@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { coreEnvironment } from "../environment";
 import { guarded } from "../failure";
 import { CALL_PROBE_NAME } from "../functions/function-map";
+import { hideCallProbes } from "../functions/hidden-probes";
 import { installChildProcessHooks } from "./child-process-hooks";
 import { installFileSystemHooks } from "./fs-hooks";
 import { activeRecorder, registerRecorder } from "./handle";
@@ -16,6 +17,7 @@ const install = ({ directory }: { directory: string }) => {
   const recorderPath = fileURLToPath(import.meta.url);
   const writer = createWriter({ directory });
   const finishers = new Set<() => void>();
+  const signalsHandled = { done: false };
   const finish = () => {
     finishers.forEach((finisher) => {
       guarded({
@@ -34,6 +36,8 @@ const install = ({ directory }: { directory: string }) => {
         finishers.add(finisher);
       },
       finishOnSignals: () => {
+        if (signalsHandled.done) return;
+        signalsHandled.done = true;
         flushOnSignals({ finish });
       },
     },
@@ -44,6 +48,7 @@ const install = ({ directory }: { directory: string }) => {
   Reflect.set(globalThis, CALL_PROBE_NAME, (filePath: string, index: number) => {
     writer.recordCall({ filePath, index });
   });
+  hideCallProbes();
   flushOnExit({ finish });
   installFileSystemHooks({ writer });
   installModuleHooks({ writer });

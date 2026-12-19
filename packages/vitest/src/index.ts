@@ -17,10 +17,10 @@ import {
 import type { Plugin } from "vitest/config";
 import type { Vitest } from "vitest/node";
 import { z } from "zod";
+import { testConfig } from "./test-config";
+import { checkVersion } from "./version-check";
 
 const workerHookPath = fileURLToPath(new URL("./worker-hook.js", import.meta.url));
-const GLOB_SPECIAL_CHARACTERS = /[()[\]{}*?!+@]/g;
-
 const testModuleSchema = z.object({
   filepath: z.string(),
   result: z
@@ -33,16 +33,12 @@ type SharedState = {
   recordingDirectory?: string;
   vitest?: Vitest;
   configDependencies: Set<string>;
-  openProjects: number;
   finished: boolean;
   setup?: Promise<{ plan: Plan }>;
+  versionCheck?: Promise<{ supported: boolean }>;
 };
 
-const state: SharedState = { configDependencies: new Set(), openProjects: 0, finished: false };
-
-const escapeGlob = ({ pattern }: { pattern: string }): { escaped: string } => ({
-  escaped: pattern.replace(GLOB_SPECIAL_CHARACTERS, "\\$&"),
-});
+const state: SharedState = { configDependencies: new Set(), finished: false };
 
 const vitestSchema = z.custom<Vitest>((value) => value instanceof Object);
 
@@ -114,36 +110,30 @@ const setUp = async ({
   return { plan };
 };
 
-const testConfig = async ({
-  plan,
-  root,
-  userTest,
-}: {
-  plan: Plan;
-  root: string;
-  userTest: { exclude?: string[] };
-}) => {
-  if (plan.runAll) return {};
-  const { configDefaults } = await import("vitest/config");
-  const skipped = plan.skippedTests.map(
-    (testFile) =>
-      escapeGlob({ pattern: path.relative(root, path.join(plan.root, testFile)) }).escaped,
-  );
-  const changedFiles = plan.changedFiles.map((filePath) => path.join(plan.root, filePath));
-  return {
-    test: {
-      exclude: [...(userTest.exclude ?? configDefaults.exclude), ...skipped],
-      passWithNoTests: true,
-      coverage: { changed: plan.recordCommitSha },
-      experimental: { vcsProvider: { findChangedFiles: async () => changedFiles } },
-    },
-  };
-};
-
 const userConfigSchema = z.object({
   root: z.string().optional(),
-  test: z.object({ exclude: z.array(z.string()).optional() }).default({}),
+  test: z
+    .object({ exclude: z.array(z.string()).optional(), dir: z.string().optional() })
+    .default({}),
 });
+
+const pluginEntrySchema = z.custom<object | boolean | null | undefined>(() => true);
+const inlineProjectSchema = z.looseObject({ plugins: z.array(pluginEntrySchema).optional() });
+const projectsConfigSchema = z.object({
+  test: z.object({ projects: z.array(pluginEntrySchema).default([]) }).default({ projects: [] }),
+});
+const burstciPluginSchema = z.object({ name: z.literal("burstci") });
+
+const inlineProjects = ({ config }: { config: object }): { projects: object[] } => ({
+  projects: projectsConfigSchema
+    .parse(config)
+    .test.projects.filter((entry): entry is object => inlineProjectSchema.safeParse(entry).success),
+});
+
+const includesBurstci = ({ plugins }: { plugins: z.infer<typeof pluginEntrySchema>[] }) =>
+  plugins
+    .flat(Number.POSITIVE_INFINITY)
+    .some((plugin) => burstciPluginSchema.safeParse(plugin).success);
 
 const resolvedConfigSchema = z.object({
   configFileDependencies: z.array(z.string()).default([]),
@@ -156,8 +146,15 @@ const optionsSchema = z
 const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
   name: "burstci",
   config: async (config) => {
+    state.versionCheck ??= checkVersion();
+    const { supported } = await state.versionCheck;
+    if (!supported) return {};
+    inlineProjects({ config }).projects.forEach((project) => {
+      const plugins = inlineProjectSchema.parse(project).plugins ?? [];
+      if (!includesBurstci({ plugins }))
+        Reflect.set(project, "plugins", [...plugins, burstci(options)]);
+    });
     const userConfig = userConfigSchema.parse(config);
-    state.openProjects += 1;
     const root = path.resolve(userConfig.root ?? process.cwd());
     const { record, mode: modeOption } = optionsSchema.parse(options);
     state.setup ??= setUp({ root, record, modeOption });
@@ -170,11 +167,9 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
     });
   },
   configureVitest: ({ vitest }) => {
-    state.vitest ??= vitest;
-  },
-  buildEnd: () => {
-    state.openProjects -= 1;
-    if (state.openProjects <= 0) finish();
+    if (state.vitest) return;
+    state.vitest = vitest;
+    vitest.onClose(finish);
   },
 });
 

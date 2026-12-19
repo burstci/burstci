@@ -1,6 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { CALL_PROBE_NAME, type FunctionMap, type Plan, parseJson } from "@burstci/core";
+import {
+  CALL_PROBE_NAME,
+  type FunctionMap,
+  hideCallProbes,
+  type Plan,
+  parseJson,
+} from "@burstci/core";
 import { z } from "zod";
 import {
   type CalledFunctions,
@@ -58,16 +64,20 @@ export const createFunctionCoverage = ({
   const globs = ignoredPatterns.map((pattern) => new Bun.Glob(pattern));
   const isIgnored = ({ file }: { file: string }) =>
     globs.some((glob) => glob.match(path.relative(cwd, path.join(plan.root, file))));
-  const changedFiles = new Set(plan.changedFiles.map((file) => path.join(plan.root, file)));
+  const changedFiles = new Set(
+    plan.changedFiles.map(({ filePath }) => path.join(plan.root, filePath)),
+  );
   const calls = new Map<string, Set<number>>();
   const loadedTests = new Set<string>();
 
-  if (active)
+  if (active) {
     Reflect.set(globalThis, CALL_PROBE_NAME, (filePath: string, index: number) => {
       const indices = calls.get(filePath);
       if (indices) indices.add(index);
       else calls.set(filePath, new Set([index]));
     });
+    hideCallProbes();
+  }
 
   const instrument = ({ file, source }: { file: string; source: string }) => {
     const relative = path.relative(plan.root, file);
@@ -96,7 +106,7 @@ export const createFunctionCoverage = ({
     const ranTests = new Set(ran.flatMap(({ tests }) => tests));
     const existing = (testFile: string) => fs.existsSync(path.join(plan.root, testFile));
     const waiting = plan.selectedTests
-      .map(([testFile]) => testFile)
+      .map(({ testFile }) => testFile)
       .filter((testFile) => !ranTests.has(testFile) && existing(testFile));
     if (waiting.length > 0) return;
     fs.writeFileSync(checkedFile, "");
