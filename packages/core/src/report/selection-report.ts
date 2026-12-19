@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { z } from "zod";
 import { coreEnvironment } from "../environment";
+import { attempt } from "../failure";
 import { headCommitSha } from "../git";
 import type { Plan } from "../plan";
 import { projectKey, storeDirectory } from "../store/index";
@@ -55,35 +56,38 @@ export const selectionReportOf = ({
 }: {
   plan: Plan;
   testTool?: TestTool;
-}): { report: SelectionReport } => ({
-  report: selectionReportSchema.parse({
-    formatVersion: 1,
-    schema: SCHEMA_URL,
-    about: ABOUT,
-    createdAt: new Date().toISOString(),
-    commitSha: headCommitSha({ cwd: plan.root }).commitSha,
-    ...runOf(),
-    testTool,
-    project: plan.project,
-    mode: plan.mode,
-    modeSource: plan.modeSource,
-    runAll: plan.runAll,
-    shouldRecord: plan.shouldRecord,
-    reason: plan.reason,
-    recordCommitSha: plan.recordCommitSha,
-    recordCreatedAt: plan.recordCreatedAt,
-    changedFiles: plan.fileChanges,
-    changedPackages: plan.changedPackages,
-    selectedTestCount: plan.selectedTests.length,
-    skippedTestCount: plan.skippedTests.length,
-    selectedTests: plan.selectedTests.map(([testFile, reason]) =>
-      selectedTestOf({ testFile, reason }),
-    ),
-    skippedTests: plan.skippedTests,
-    skippedTestsBecause: SKIPPED_BECAUSE,
-    reasonKinds: REASON_KINDS,
-  }),
-});
+}): { report: SelectionReport } => {
+  const head = attempt({ run: () => headCommitSha({ cwd: plan.root }) });
+  return {
+    report: selectionReportSchema.parse({
+      formatVersion: 1,
+      schema: SCHEMA_URL,
+      about: ABOUT,
+      createdAt: new Date().toISOString(),
+      commitSha: head.kind === "succeeded" ? head.value.commitSha : undefined,
+      ...runOf(),
+      testTool,
+      project: plan.project,
+      mode: plan.mode,
+      modeSource: plan.modeSource,
+      runAll: plan.runAll,
+      shouldRecord: plan.shouldRecord,
+      reason: plan.reason,
+      recordCommitSha: plan.recordCommitSha,
+      recordCreatedAt: plan.recordCreatedAt,
+      changedFiles: plan.fileChanges,
+      changedPackages: plan.changedPackages,
+      selectedTestCount: plan.selectedTests.length,
+      skippedTestCount: plan.skippedTests.length,
+      selectedTests: plan.selectedTests.map(([testFile, reason]) =>
+        selectedTestOf({ testFile, reason }),
+      ),
+      skippedTests: plan.skippedTests,
+      skippedTestsBecause: SKIPPED_BECAUSE,
+      reasonKinds: REASON_KINDS,
+    }),
+  };
+};
 
 export const writeSelectionReport = ({
   root,

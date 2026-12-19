@@ -19,7 +19,7 @@ const GITHUB_ACTIONS = {
 
 const reportSchema = z.looseObject({
   formatVersion: z.number(),
-  commitSha: z.string(),
+  commitSha: z.string().optional(),
   mode: z.string(),
   modeSource: z.string(),
   runAll: z.boolean(),
@@ -92,6 +92,14 @@ describe.each(CORE_VERSIONS)("core selection report on the $name Node", ({ name,
   test("an invalid mode is reported as a fallback that ran every test", () => {
     runner({ environment: { FIXTURE_MODE: "sometimes" } });
     expect(report().report).toMatchObject({ mode: "all", modeSource: "fallback", runAll: true });
+  });
+
+  test("outside a git repository the report is written without a commit", () => {
+    const { output } = runner({ mode: "select", environment: { GIT_DIR: "/nonexistent" } });
+    expect(output).toContain(`burstci: selection report in ${REPORT}`);
+    const { report: written } = report();
+    expect(written).toMatchObject({ modeSource: "option", runAll: true, changedFiles: [] });
+    expect(written.commitSha).toBeUndefined();
   });
 
   test("GitHub Actions gets the report in the log and the step summary", () => {

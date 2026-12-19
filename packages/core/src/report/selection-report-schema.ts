@@ -34,7 +34,10 @@ export const selectionReportSchema = z.object({
   schema: z.string().describe("URL of the JSON Schema of this report."),
   about: z.string().describe("What this file is and how to read it."),
   createdAt: z.string().describe("When burstci wrote this report (ISO 8601)."),
-  commitSha: z.string().describe("The commit checked out for this test run (HEAD)."),
+  commitSha: z
+    .string()
+    .optional()
+    .describe("The commit checked out for this test run (HEAD); absent without a commit."),
   run: runSchema.describe(
     "Where the test run ran; on GitHub Actions, the run, job, and pull request refs.",
   ),
