@@ -27,7 +27,8 @@ const ARGUMENT_ONLY_PROGRAMS = new Set([
 const NODE_SCRIPT = /\.[cm]?js$/;
 const NODE_SHEBANG = /^#!.*\bnode\b/;
 const SHEBANG_BYTES = 128;
-const BROWSER_LAUNCHER = "/playwright-core/";
+const BROWSER_LAUNCHER = /[\\/]playwright-core[\\/]/;
+const APPLICATION_LAUNCHER = /\bElectron\.launch\b|[\\/]server[\\/]electron[\\/]/;
 const STACK_DEPTH = 50;
 
 const launchedBrowser = (): boolean => {
@@ -35,7 +36,7 @@ const launchedBrowser = (): boolean => {
   Error.stackTraceLimit = STACK_DEPTH;
   const stack = String(new Error().stack);
   Error.stackTraceLimit = limit;
-  return stack.includes(BROWSER_LAUNCHER);
+  return BROWSER_LAUNCHER.test(stack) && !APPLICATION_LAUNCHER.test(stack);
 };
 
 const programFile = ({
