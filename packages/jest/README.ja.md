@@ -30,6 +30,7 @@ module.exports = require("@burstci/jest")(
 `jest` はいつも通りのままです。
 `projects` を使う時も、その中に書いた project にも効きます。
 独自の `transform` があるファイルを変換する時に読んだファイル (変換が起動したプロセスが読んだ物も含む) は、Jest がメモリ上の変換結果を使い回した時も、その変換後のファイルを読み込んだ全テストの依存として記録します。
+記録する時は、Jest が前回の実行でキャッシュした変換結果を使わないので、これらの変換をもう一度実行します。
 GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `XXX` に渡します。変数名は自由です (burstci は読みません)。
 
 ## 分かっている制約
