@@ -18,7 +18,7 @@ import type { Plugin } from "vitest/config";
 import type { Vitest } from "vitest/node";
 import { z } from "zod";
 import { includesBurstci, inlineProjectSchema, inlineProjects } from "./inline-projects";
-import { excludeSkippedTests, listExcludePatterns, testConfig } from "./test-config";
+import { excludeSkippedTests, normalizeExclude, testConfig } from "./test-config";
 import { checkVersion } from "./version-check";
 
 const workerHookPath = fileURLToPath(new URL("./worker-hook.js", import.meta.url));
@@ -164,7 +164,7 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
       if (!includesBurstci({ plugins }))
         Reflect.set(project, "plugins", [...plugins, burstci(options)]);
     });
-    listExcludePatterns({ config });
+    normalizeExclude({ config });
     const userConfig = userConfigSchema.parse(config);
     const root = path.resolve(userConfig.root ?? process.cwd());
     const isRootConfig = state.setup === undefined;

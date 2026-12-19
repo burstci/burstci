@@ -49,15 +49,14 @@ export const excludeSkippedTests = ({ plan, vitest }: { plan?: Plan; vitest: Vit
 };
 
 const excludeObjectSchema = z.object({
-  test: z.object({ exclude: z.looseObject({}) }),
+  test: z.object({
+    exclude: z
+      .looseObject({})
+      .transform((exclude) => Object.values(exclude).filter((value) => typeof value === "string")),
+  }),
 });
 
-export const listExcludePatterns = ({ config }: { config: object }) => {
+export const normalizeExclude = ({ config }: { config: object }) => {
   const parsed = excludeObjectSchema.safeParse(config);
-  if (parsed.success)
-    Reflect.set(
-      Reflect.get(config, "test"),
-      "exclude",
-      Object.values(parsed.data.test.exclude).filter((value) => typeof value === "string"),
-    );
+  if (parsed.success) Reflect.set(Reflect.get(config, "test"), "exclude", parsed.data.test.exclude);
 };
