@@ -1,5 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
+import { resolveFromRoot } from "./resolve-from-root";
 import type { JestConfig } from "./shared-state";
 
 const RUNTIME_PATH = path.join(__dirname, "runtime.js");
@@ -44,7 +45,7 @@ export const wrappedRuntime = ({
   const original =
     configured === undefined
       ? jestRuntime.runtimeFile
-      : require.resolve(configured.replace("<rootDir>", rootDir), { paths: [rootDir] });
+      : resolveFromRoot({ name: configured, rootDir }).resolved;
   return {
     ...(jestRuntime.major < FIRST_VERSION_WITH_RUNTIME_OPTION
       ? { moduleLoader: RUNTIME_PATH }
