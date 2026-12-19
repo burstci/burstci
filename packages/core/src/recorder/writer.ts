@@ -15,6 +15,7 @@ const sameTests = ({ left, right }: { left: string[]; right: string[] }): boolea
 
 export const createWriter = ({ directory }: { directory: string }) => {
   const appendFileSync = fs.appendFileSync;
+  const existsSync = fs.existsSync;
   fs.mkdirSync(directory, { recursive: true });
   const outputFile = path.join(directory, `${process.pid}-${threadId}.jsonl`);
   const failureFile = path.join(directory, `${process.pid}-${threadId}${FAILURE_FILE_EXTENSION}`);
@@ -44,6 +45,10 @@ export const createWriter = ({ directory }: { directory: string }) => {
 
   const flush = () => {
     if (state.closed || pending.size + pendingCalls.size + pendingFunctionMaps.size === 0) return;
+    if (!existsSync(directory)) {
+      state.closed = true;
+      return;
+    }
     const line = `${JSON.stringify({
       tests: state.tests,
       dependencies: [...pending],

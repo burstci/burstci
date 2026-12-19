@@ -28,8 +28,10 @@ module.exports = require("@burstci/jest")(
 
 A function that returns your config also works: `require("@burstci/jest")(async () => ({ ... }), { mode })`.
 Keep running `jest` as before.
+With `projects`, the wrapper also covers the projects written inline.
 On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `XXX`. The variable name is up to you; burstci does not read it.
 
 ## Known limitations
 
 - Passing `--reporters` on the CLI removes the burstci reporter, so the record cannot be saved (selection still works).
+- A custom `runner` that does not use the test environment (one that runs each test file in its own child process, for example) cannot be recorded, so every test keeps running and burstci says so.

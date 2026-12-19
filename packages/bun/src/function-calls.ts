@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { CALL_PROBE_NAME, type FunctionMap } from "@burstci/core";
+import { CALL_PROBE_NAME, type FunctionMap, hideCallProbes } from "@burstci/core";
 
 const SPAWN_METHODS = ["spawn", "spawnSync", "$"] as const;
 
@@ -67,6 +67,7 @@ export const createFunctionCalls = ({
   };
 
   Reflect.set(globalThis, CALL_PROBE_NAME, recordCall);
+  hideCallProbes();
   SPAWN_METHODS.forEach((name) => {
     watchCalls({ owner: Bun, name, onCall: markSpawn });
   });
