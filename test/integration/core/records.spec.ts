@@ -113,7 +113,7 @@ describe.each(CORE_VERSIONS)("core records on the $name Node", ({ name, node }) 
     fs.mkdirSync(workspace.inside({ file: ".burstci/last-selection.json" }).filePath);
     const { output } = select();
     workspace.remove({ file: ".burstci/last-selection.json" });
-    expect(output).toContain("writing the last selection failed");
+    expect(output).toContain("writing the selection report failed");
   });
 
   test("a CommonJS module is followed", () => {

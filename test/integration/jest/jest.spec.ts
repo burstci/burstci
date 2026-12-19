@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "vitest";
+import { writtenSelectionReports } from "../../helpers/selection-report";
 import {
   burstciLine,
   createWorkspace,
@@ -112,6 +113,9 @@ test('async', async () => {
 
   test("no change runs nothing", () => {
     expect(run({ mode: "select" }).tests).toEqual([]);
+    expect(writtenSelectionReports({ workspace }).reports).toContainEqual(
+      expect.objectContaining({ testTool: "jest", mode: "select" }),
+    );
   });
 
   test.each<{
