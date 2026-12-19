@@ -17,12 +17,12 @@ import {
 import type { Plugin } from "vitest/config";
 import type { Vitest } from "vitest/node";
 import { z } from "zod";
-import { includesBurstci, inlineProjectSchema, inlineProjects } from "./inline-projects";
+import { inlineProjectsWithoutBurstci } from "./inline-projects";
+import { reporterOnCommandLine, reportersWithInit } from "./reporters";
 import { excludeSkippedTests, testConfig } from "./test-config";
 import { checkVersion } from "./version-check";
 
 const workerHookPath = fileURLToPath(new URL("./worker-hook.js", import.meta.url));
-
 const testModuleSchema = z.object({
   filepath: z.string(),
   result: z
@@ -42,29 +42,16 @@ type SharedState = {
 
 const state: SharedState = { configDependencies: new Set(), finished: false };
 
-const finishedTestModules = ({
-  vitest,
-}: {
-  vitest?: Vitest;
-}): { modules: z.infer<typeof testModuleSchema>[] } => {
-  if (vitest === undefined) {
-    process.stdout.write(
-      "burstci: saving the record without test results (a --reporter option replaced the reporter burstci adds), so failed tests are not run first next time\n",
-    );
-    return { modules: [] };
-  }
-  return { modules: z.array(testModuleSchema).parse(vitest.state.getFiles()) };
-};
-
 const finish = () => {
-  const { plan, recordingDirectory } = state;
+  const { plan, recordingDirectory, vitest } = state;
   if (state.finished || !plan?.shouldRecord || !recordingDirectory) return;
   state.finished = true;
+  if (vitest === undefined) return;
   const relative = (filePath: string) => path.relative(plan.root, filePath);
   guarded({
     label: "saving the record",
     run: () => {
-      const { modules } = finishedTestModules({ vitest: state.vitest });
+      const modules = z.array(testModuleSchema).parse(vitest.state.getFiles());
       const { filePath, testCount, unrecordedCount } = finishRecording({
         root: plan.root,
         project: plan.project,
@@ -85,10 +72,16 @@ const finish = () => {
   });
 };
 
-const warnUnnarrowed = () => {
-  if (state.vitest !== undefined) return;
+const reportReplacedReporter = () => {
+  const { plan, vitest } = state;
+  if (plan === undefined || vitest !== undefined || !reporterOnCommandLine().given) return;
+  const effects = [
+    ...(plan.runAll ? [] : ["ran every test in projects loaded from their own config files"]),
+    ...(plan.shouldRecord ? ["did not save the record"] : []),
+  ];
+  if (effects.length === 0) return;
   process.stdout.write(
-    "burstci: projects loaded from their own config files ran every test, because a --reporter option replaced the reporter burstci adds (set reporters in the config instead)\n",
+    `burstci: ${effects.join(" and ")}, because a --reporter option replaced the reporter burstci adds (set reporters in the config instead)\n`,
   );
 };
 
@@ -110,7 +103,7 @@ const setUp = async ({
   const plan = { ...created, shouldRecord: created.shouldRecord && record };
   reportPlan({ plan });
   state.plan = plan;
-  if (!plan.runAll) process.once("exit", warnUnnarrowed);
+  process.once("exit", reportReplacedReporter);
   if (plan.shouldRecord) {
     process.once("exit", finish);
     const { recordingDirectory, environment } = recordingEnvironment();
@@ -130,11 +123,7 @@ const setUp = async ({
 const userConfigSchema = z.object({
   root: z.string().optional(),
   test: z
-    .object({
-      exclude: z.array(z.string()).optional(),
-      dir: z.string().optional(),
-      reporters: z.custom<string | object>(() => true).optional(),
-    })
+    .object({ exclude: z.array(z.string()).optional(), dir: z.string().optional() })
     .default({}),
 });
 
@@ -159,10 +148,8 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
     state.versionCheck ??= checkVersion();
     const { supported } = await state.versionCheck;
     if (!supported) return {};
-    inlineProjects({ config }).projects.forEach((project) => {
-      const plugins = inlineProjectSchema.parse(project).plugins ?? [];
-      if (!includesBurstci({ plugins }))
-        Reflect.set(project, "plugins", [...plugins, burstci(options)]);
+    inlineProjectsWithoutBurstci({ config }).projects.forEach(({ project, plugins }) => {
+      Reflect.set(project, "plugins", [...plugins, burstci(options)]);
     });
     const userConfig = userConfigSchema.parse(config);
     const root = path.resolve(userConfig.root ?? process.cwd());
@@ -171,11 +158,12 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
     state.setup ??= setUp({ root, record, modeOption });
     const { plan } = await state.setup;
     const selection = await testConfig({ plan, root, userTest: userConfig.test });
-    const reporters = [
-      ...(userConfig.test.reporters === undefined ? ["default"] : []),
-      { onInit: (vitest: Vitest) => configure({ vitest }) },
-    ];
-    return isRootConfig ? { ...selection, test: { ...selection.test, reporters } } : selection;
+    if (!isRootConfig) return selection;
+    const { reporters } = await reportersWithInit({
+      userReporters: config.test?.reporters,
+      onInit: (vitest) => configure({ vitest }),
+    });
+    return { ...selection, test: { ...selection.test, reporters } };
   },
   configResolved: (config) => {
     resolvedConfigSchema.parse(config).configFileDependencies.forEach((filePath) => {

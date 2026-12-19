@@ -27,7 +27,7 @@ export default defineConfig({
 `mode` is required; see [Mode](../../README.md#mode) for what each value does.
 Keep running `vitest run` as before.
 With `test.projects`, the plugin in the root config also covers the inline projects.
-Projects that are only config files are recorded through a reporter the plugin adds, so passing `--reporter` on the CLI with such projects saves the record without test results (failed tests are then not run first next time) and runs every test in those projects. Set reporters in the config instead.
+Projects that are only config files are recorded and narrowed through a reporter the plugin adds next to Vitest's own, so passing `--reporter` on the CLI with such projects saves no record and runs every test in those projects; set `reporters` in the config instead.
 On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `XXX`. The variable name is up to you; burstci does not read it.
 
 ## Switching the mode from scripts
