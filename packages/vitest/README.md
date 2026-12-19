@@ -56,3 +56,7 @@ If another tool such as `bun test` runs the tests and records them, and Vitest o
 ## Known limitations
 
 - The `vmThreads` and `vmForks` pools cannot be recorded (every test runs instead).
+
+## Selection report
+
+Each run writes why each test file ran or was skipped to `.burstci/last-selection.json`; see [Selection report](../../README.md#selection-report).
