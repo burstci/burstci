@@ -17,6 +17,8 @@ import {
 import type { Plugin } from "vitest/config";
 import type { Vitest } from "vitest/node";
 import { z } from "zod";
+import { inlineProjectsWithoutBurstci } from "./inline-projects";
+import { reporterOnCommandLine, reportersWithInit } from "./reporters";
 import { testConfig } from "./test-config";
 import { checkVersion } from "./version-check";
 
@@ -40,25 +42,26 @@ type SharedState = {
 
 const state: SharedState = { configDependencies: new Set(), finished: false };
 
-const vitestSchema = z.custom<Vitest>((value) => value instanceof Object);
-
-const finishedTestModules = ({
-  vitest,
-}: {
-  vitest?: Vitest;
-}): { modules: z.infer<typeof testModuleSchema>[] } => ({
-  modules: z.array(testModuleSchema).parse(vitestSchema.parse(vitest).state.getFiles()),
-});
+const reportMissingResults = () => {
+  if (!reporterOnCommandLine().given) return;
+  process.stdout.write(
+    "burstci: did not save the record, because a --reporter option replaced the reporter burstci reads test results from (set reporters in the config instead)\n",
+  );
+};
 
 const finish = () => {
-  const { plan, recordingDirectory } = state;
+  const { plan, recordingDirectory, vitest } = state;
   if (state.finished || !plan?.shouldRecord || !recordingDirectory) return;
   state.finished = true;
+  if (vitest === undefined) {
+    reportMissingResults();
+    return;
+  }
   const relative = (filePath: string) => path.relative(plan.root, filePath);
   guarded({
     label: "saving the record",
     run: () => {
-      const { modules } = finishedTestModules({ vitest: state.vitest });
+      const modules = z.array(testModuleSchema).parse(vitest.state.getFiles());
       const { filePath, testCount } = finishRecording({
         root: plan.root,
         project: plan.project,
@@ -96,6 +99,7 @@ const setUp = async ({
   reportPlan({ plan, testTool: "vitest" });
   state.plan = plan;
   if (plan.shouldRecord) {
+    process.once("exit", finish);
     const { recordingDirectory, environment } = recordingEnvironment();
     state.recordingDirectory = recordingDirectory;
     applyEnvironment({
@@ -117,27 +121,15 @@ const userConfigSchema = z.object({
     .default({}),
 });
 
-const pluginEntrySchema = z.custom<object | boolean | null | undefined>(() => true);
-const inlineProjectSchema = z.looseObject({ plugins: z.array(pluginEntrySchema).optional() });
-const projectsConfigSchema = z.object({
-  test: z.object({ projects: z.array(pluginEntrySchema).default([]) }).default({ projects: [] }),
-});
-const burstciPluginSchema = z.object({ name: z.literal("burstci") });
-
-const inlineProjects = ({ config }: { config: object }): { projects: object[] } => ({
-  projects: projectsConfigSchema
-    .parse(config)
-    .test.projects.filter((entry): entry is object => inlineProjectSchema.safeParse(entry).success),
-});
-
-const includesBurstci = ({ plugins }: { plugins: z.infer<typeof pluginEntrySchema>[] }) =>
-  plugins
-    .flat(Number.POSITIVE_INFINITY)
-    .some((plugin) => burstciPluginSchema.safeParse(plugin).success);
-
 const resolvedConfigSchema = z.object({
   configFileDependencies: z.array(z.string()).default([]),
 });
+
+const configure = ({ vitest }: { vitest: Vitest }) => {
+  if (state.vitest) return;
+  state.vitest = vitest;
+  vitest.onClose(finish);
+};
 
 const optionsSchema = z
   .object({ record: z.boolean().default(true), mode: modeOptionSchema })
@@ -149,28 +141,29 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
     state.versionCheck ??= checkVersion();
     const { supported } = await state.versionCheck;
     if (!supported) return {};
-    inlineProjects({ config }).projects.forEach((project) => {
-      const plugins = inlineProjectSchema.parse(project).plugins ?? [];
-      if (!includesBurstci({ plugins }))
-        Reflect.set(project, "plugins", [...plugins, burstci(options)]);
+    inlineProjectsWithoutBurstci({ config }).projects.forEach(({ project, plugins }) => {
+      Reflect.set(project, "plugins", [...plugins, burstci(options)]);
     });
     const userConfig = userConfigSchema.parse(config);
     const root = path.resolve(userConfig.root ?? process.cwd());
+    const isRootConfig = state.setup === undefined;
     const { record, mode: modeOption } = optionsSchema.parse(options);
     state.setup ??= setUp({ root, record, modeOption });
     const { plan } = await state.setup;
-    return testConfig({ plan, root, userTest: userConfig.test });
+    const selection = await testConfig({ plan, root, userTest: userConfig.test });
+    if (!isRootConfig) return selection;
+    const { reporters } = await reportersWithInit({
+      userReporters: config.test?.reporters,
+      onInit: (vitest) => configure({ vitest }),
+    });
+    return { ...selection, test: { ...selection.test, reporters } };
   },
   configResolved: (config) => {
     resolvedConfigSchema.parse(config).configFileDependencies.forEach((filePath) => {
       state.configDependencies.add(path.resolve(filePath));
     });
   },
-  configureVitest: ({ vitest }) => {
-    if (state.vitest) return;
-    state.vitest = vitest;
-    vitest.onClose(finish);
-  },
+  configureVitest: ({ vitest }) => configure({ vitest }),
 });
 
 export default burstci;
