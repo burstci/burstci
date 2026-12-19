@@ -66,7 +66,15 @@ export const prepareCoreFixture = ({ workspace }: { workspace: Workspace }) => {
       "src/listing/one.txt": "one\n",
       "packages/legacy/index.cjs": "module.exports = { legacy: () => 1 }\n",
       ".github/workflows/ci.yml": "name: ci\n",
-      "packages/lib/package.json": '{ "name": "lib", "type": "module", "main": "index.js" }\n',
+      "packages/lib/package.json":
+        '{ "name": "lib", "type": "module", "main": "index.js", "devDependencies": { "builder": "workspace:*", "helper": "workspace:@fixture/aliased@*", "linked": "file:../linked-folder", "outside": "link:../../vendor-outside", "registry": "1.0.0" } }\n',
+      "packages/aliased/package.json": '{ "name": "@fixture/aliased" }\n',
+      "packages/aliased/helper.txt": "helper\n",
+      "packages/linked-folder/package.json": "{}\n",
+      "packages/linked-folder/linked.txt": "linked\n",
+      "packages/builder/package.json":
+        '{ "name": "builder", "dependencies": { "lib": "workspace:*" } }\n',
+      "packages/builder/template.txt": "template\n",
       "packages/lib/index.js": LIB,
       "packages/lib/cache.txt": "cache\n",
       "packages/lib/notes.txt": "notes\n",

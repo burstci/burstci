@@ -6,6 +6,7 @@ import { directoryEntries } from "../git";
 import type { RecordData } from "../record";
 import { type Snapshot, TSCONFIG_PATTERN } from "../snapshot";
 import { ancestorDirectories, packageDirectoriesOf } from "./directories";
+import { localDependencyClosures } from "./local-dependencies";
 import { reasonToRun, type SelectionContext } from "./per-test";
 import type { Reason } from "./reason-kinds";
 import {
@@ -153,6 +154,7 @@ export const selectTests = ({
       .map((directory) => `${directory}/`),
     ...packages,
     packageDirectories,
+    ...localDependencyClosures({ links: snapshot.localPackageLinks }),
     ...functionChangesOf({ record, changedFiles, currentTree, root }),
     usePreviousFailures,
     coverWholeFiles,
