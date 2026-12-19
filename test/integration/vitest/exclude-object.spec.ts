@@ -7,7 +7,7 @@ const SPREAD_EXCLUDE = `import { defineConfig, defaultExclude } from 'vitest/con
 import burstci from '@burstci/vitest'
 export default defineConfig({
   plugins: [burstci({ mode: process.env.FIXTURE_MODE })],
-  test: { setupFiles: ['test/setup.ts'], exclude: { ...defaultExclude } },
+  test: { setupFiles: ['test/setup.ts'], exclude: { ...defaultExclude, extra: process.env.EXTRA_EXCLUDE && 'e2e/**' } },
 })
 `;
 

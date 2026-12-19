@@ -131,7 +131,7 @@ const userConfigSchema = z.object({
   root: z.string().optional(),
   test: z
     .object({
-      exclude: z.array(z.string()).optional(),
+      exclude: z.array(z.string()).optional().catch(undefined),
       dir: z.string().optional(),
       reporters: z.custom<string | object>(() => true).optional(),
     })
