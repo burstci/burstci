@@ -17,11 +17,7 @@ export const jestRecordingEnvironment = defineEnvironment({
   },
 });
 
-export const transformEnvironment = defineEnvironment({
-  shape: { BURSTCI_CURRENT_TESTS: z.string().optional() },
-});
-
-const transformEntrySchema = z.union([z.string(), z.tuple([z.string(), z.json()])]);
+const transformEntrySchema = z.union([z.string(), z.tuple([z.string(), z.looseObject({})])]);
 
 export const jestConfigSchema = z.looseObject({
   transform: z.record(z.string(), transformEntrySchema).optional(),

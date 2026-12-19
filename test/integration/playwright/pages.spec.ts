@@ -120,6 +120,12 @@ describe.each(PLAYWRIGHT_VERSIONS)("playwright $version pages", ({ version, node
     );
   });
 
+  test("an app launched through playwright runs its test again", () => {
+    runPlaywright({ workspace, mode: "all", environment: { FIXTURE_ELECTRON: "1" } });
+    const { output } = runPlaywright({ workspace, mode: "select" });
+    expect(output).toContain("run tests/c.spec.js  <- subprocess");
+  });
+
   test("a config change runs everything", () => {
     expect(changeAndSelect({ append: { "playwright.config.js": "// y\n" } }).tests).toEqual(ALL);
   });
