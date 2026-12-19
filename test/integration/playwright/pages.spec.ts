@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { beforeAll, describe, expect, test } from "vitest";
+import { writtenSelectionReports } from "../../helpers/selection-report";
 import { burstciLine, createWorkspace } from "../../helpers/workspace";
 import { preparePagesFixture } from "./helpers/pages-fixture";
 import { PLAYWRIGHT_VERSIONS, runPlaywright } from "./helpers/session";
@@ -59,6 +60,9 @@ describe.each(PLAYWRIGHT_VERSIONS)("playwright $version pages", ({ version, node
 
   test("no change runs nothing in main", () => {
     expect(run({ mode: "select" }).tests).toEqual([]);
+    expect(writtenSelectionReports({ workspace }).reports).toContainEqual(
+      expect.objectContaining({ testTool: "playwright", mode: "select" }),
+    );
   });
 
   test.each<{
@@ -108,6 +112,17 @@ describe.each(PLAYWRIGHT_VERSIONS)("playwright $version pages", ({ version, node
       write: { "lib/users.js": "exports.makeUsers = () => [{ name: 'user' }].slice();\n" },
     });
     expect(usersTests).toEqual(["usersone.spec.js", "userstwo.spec.js"]);
+  });
+
+  test("many changed files still reach the workers", () => {
+    const notes = Object.fromEntries(
+      Array.from({ length: 3000 }, (_, index) => [
+        `notes/a-long-directory-name-for-notes/note-number-${index}.txt`,
+        "note\n",
+      ]),
+    );
+    const { tests } = changeAndSelect({ write: notes, append: { "web/a.js": "// x\n" } });
+    expect(tests).toEqual(["a.spec.js"]);
   });
 
   test("all checks that a failed test would have been selected", () => {

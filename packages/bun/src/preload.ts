@@ -74,7 +74,7 @@ const burstci = async (options: { mode: Mode }) => {
   const instrumentCache = createInstrumentCache({ runDirectory });
   if (isFirstFile && !bunEnvironment.read().values.BURSTCI_BUN_REPORTED) {
     bunEnvironment.write({ values: { BURSTCI_BUN_REPORTED: "1" } });
-    reportPlan({ plan });
+    reportPlan({ plan, testTool: "bun" });
   }
   const skippedFiles = new Set(plan.skippedTests.map((testFile) => path.join(plan.root, testFile)));
   const recording = plan.shouldRecord

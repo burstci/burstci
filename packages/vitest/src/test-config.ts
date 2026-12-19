@@ -37,7 +37,7 @@ export const testConfig = async ({
     plan,
     directory: path.resolve(root, userTest.dir ?? ""),
   });
-  const changedFiles = plan.changedFiles.map((filePath) => path.join(plan.root, filePath));
+  const changedFiles = plan.changedFiles.map(({ filePath }) => path.join(plan.root, filePath));
   return {
     test: {
       exclude: [...(userTest.exclude ?? configDefaults.exclude), ...patterns],

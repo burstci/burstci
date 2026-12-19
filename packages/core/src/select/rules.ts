@@ -2,6 +2,7 @@ import path from "node:path";
 import type { z } from "zod";
 import type { RecordData, TestDependencies } from "../record";
 import { type Snapshot, TSCONFIG_PATTERN } from "../snapshot";
+import type { Reason } from "./reason-kinds";
 
 export const TEST_FILE_PATTERN = /[._](test|spec)\.[cm]?[jt]sx?$/;
 export const TEST_TOOL_CONFIG_PATTERN =
@@ -154,15 +155,17 @@ export const listingChange = ({
   dependencies: TestDependencies;
   recorded: TreeView;
   current: TreeView;
-}): { reason?: string } => {
+}): { reason?: Reason } => {
   const changedPath = dependencies.checkedPaths.find(
     (filePath) => exists({ view: recorded, filePath }) !== exists({ view: current, filePath }),
   );
-  if (changedPath !== undefined) return { reason: `exists:${changedPath}` };
+  if (changedPath !== undefined) return { reason: { kind: "exists", subject: changedPath } };
   const changedDirectory = dependencies.listedDirectories.find((directory) => {
     const left = recorded.directories.get(directory);
     const right = current.directories.get(directory);
     return !(left === right || isSameSet({ left, right }));
   });
-  return changedDirectory === undefined ? {} : { reason: `list:${changedDirectory}` };
+  return changedDirectory === undefined
+    ? {}
+    : { reason: { kind: "list", subject: changedDirectory } };
 };

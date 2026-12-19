@@ -101,7 +101,7 @@ const setUp = async ({
     modeOption,
   }).plan;
   const plan = { ...created, shouldRecord: created.shouldRecord && record };
-  reportPlan({ plan });
+  reportPlan({ plan, testTool: "vitest" });
   state.plan = plan;
   process.once("exit", reportReplacedReporter);
   if (plan.shouldRecord) {

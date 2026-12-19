@@ -57,3 +57,7 @@ If another tool such as `bun test` runs the tests and records them, and Vitest o
 
 - The `vmThreads` and `vmForks` pools cannot be recorded (every test runs instead).
 - Test files in browser mode cannot be recorded, so they run every time. burstci counts them after recording.
+
+## Selection report
+
+Each run writes why each test file ran or was skipped to `.burstci/last-selection.json`; see [Selection report](../../README.md#selection-report).
