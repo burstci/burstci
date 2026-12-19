@@ -47,9 +47,6 @@ const childNodes = ({ node }: { node: object }): { children: SyntaxNode[] } => (
 
 type FoundFunction = { node: FunctionNode; owner?: FunctionNode };
 
-const contains = ({ outer, inner }: { outer: SyntaxNode; inner: SyntaxNode }) =>
-  outer.start <= inner.start && inner.end <= outer.end;
-
 const functionNodes = ({
   node,
   owner,
@@ -59,9 +56,7 @@ const functionNodes = ({
 }): { functions: FoundFunction[] } => ({
   functions: childNodes({ node }).children.flatMap((child) => {
     const childOwner =
-      isSyntaxNode(node) && isFunctionNode(node) && contains({ outer: node.body, inner: child })
-        ? node
-        : owner;
+      isSyntaxNode(node) && isFunctionNode(node) && child === node.body ? node : owner;
     return [
       ...(isFunctionNode(child) ? [{ node: child, owner: childOwner }] : []),
       ...functionNodes({ node: child, owner: childOwner }).functions,
@@ -77,6 +72,28 @@ type BodyRange = { start: number; end: number };
 
 const OWNED_ELSEWHERE = "\u0000";
 
+type Replacement = { start: number; end: number; text: string };
+
+const replaced = ({
+  source,
+  range,
+  replacements,
+}: {
+  source: string;
+  range: BodyRange;
+  replacements: Replacement[];
+}): { text: string } => {
+  const ordered = [...replacements].sort((left, right) => left.start - right.start);
+  const ends = [...ordered.map(({ start }) => start), range.end];
+  return {
+    text: [range.start, ...ordered.map(({ end }) => end)]
+      .map(
+        (start, index) => `${source.slice(start, ends.at(index))}${ordered.at(index)?.text ?? ""}`,
+      )
+      .join(""),
+  };
+};
+
 const ownHash = ({
   source,
   range,
@@ -85,15 +102,19 @@ const ownHash = ({
   source: string;
   range: BodyRange;
   nested: BodyRange[];
-}): { hash: string } => {
-  const ordered = [...nested].sort((left, right) => left.start - right.start);
-  const ends = [...ordered.map(({ start }) => start), range.end];
-  return textHash({
-    text: [range.start, ...ordered.map(({ end }) => end)]
-      .map((start, index) => source.slice(start, ends.at(index)))
-      .join(OWNED_ELSEWHERE),
+}): { hash: string } =>
+  textHash({
+    text: replaced({
+      source,
+      range,
+      replacements: nested.map(({ start, end }) => ({ start, end, text: OWNED_ELSEWHERE })),
+    }).text,
   });
-};
+
+const bodyOf = ({ node }: { node: FunctionNode }): BodyRange => ({
+  start: node.body.start,
+  end: node.body.end,
+});
 
 const probeOf = ({ filePath, index }: { filePath: string; index: number }) =>
   `globalThis.${CALL_PROBE_NAME}?.(${JSON.stringify(filePath)},${index})`;
@@ -119,25 +140,6 @@ const insertionsOf = ({ node, probe }: { node: FunctionNode; probe: string }): I
   return [{ offset: lastDirective?.end ?? node.body.start + 1, text: `;${probe};` }];
 };
 
-const withInsertions = ({
-  source,
-  insertions,
-}: {
-  source: string;
-  insertions: Insertion[];
-}): { code: string } => {
-  const ordered = [...insertions].sort((left, right) => left.offset - right.offset);
-  const offsets = ordered.map(({ offset }) => offset);
-  return {
-    code: [0, ...offsets]
-      .flatMap((start, index) => [
-        source.slice(start, offsets.at(index)),
-        ordered.at(index)?.text ?? "",
-      ])
-      .join(""),
-  };
-};
-
 export const instrumentSource = ({
   filePath,
   source,
@@ -150,10 +152,6 @@ export const instrumentSource = ({
     parsed.kind === "succeeded" && parsed.value.errors.length === 0
       ? functionNodes({ node: parsed.value.program }).functions
       : [];
-  const bodyOf = ({ node }: { node: FunctionNode }): BodyRange => ({
-    start: node.body.start,
-    end: node.body.end,
-  });
   const nestedBodies = Map.groupBy(functions, ({ owner }) => owner);
   const nestedIn = ({ owner }: { owner?: FunctionNode }) =>
     (nestedBodies.get(owner) ?? []).map(bodyOf);
@@ -161,7 +159,11 @@ export const instrumentSource = ({
     insertionsOf({ node, probe: probeOf({ filePath, index }) }),
   );
   return {
-    code: withInsertions({ source, insertions }).code,
+    code: replaced({
+      source,
+      range: { start: 0, end: source.length },
+      replacements: insertions.map(({ offset, text }) => ({ start: offset, end: offset, text })),
+    }).text,
     functionMap: {
       moduleHash: ownHash({
         source,
