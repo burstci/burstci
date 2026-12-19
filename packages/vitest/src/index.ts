@@ -122,7 +122,8 @@ const inlineProjectSchema = z.looseObject({ plugins: z.array(pluginEntrySchema).
 const projectsConfigSchema = z.object({
   test: z.object({ projects: z.array(pluginEntrySchema).default([]) }).default({ projects: [] }),
 });
-const burstciPluginSchema = z.object({ name: z.literal("burstci") });
+const PROJECT_PLUGIN_NAME = "burstci:project";
+const burstciPluginSchema = z.object({ name: z.enum(["burstci", PROJECT_PLUGIN_NAME]) });
 
 const inlineProjects = ({ config }: { config: object }): { projects: object[] } => ({
   projects: projectsConfigSchema
@@ -152,7 +153,10 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
     inlineProjects({ config }).projects.forEach((project) => {
       const plugins = inlineProjectSchema.parse(project).plugins ?? [];
       if (!includesBurstci({ plugins }))
-        Reflect.set(project, "plugins", [...plugins, burstci(options)]);
+        Reflect.set(project, "plugins", [
+          ...plugins,
+          { ...burstci(options), name: PROJECT_PLUGIN_NAME },
+        ]);
     });
     const userConfig = userConfigSchema.parse(config);
     const root = path.resolve(userConfig.root ?? process.cwd());
