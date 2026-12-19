@@ -43,7 +43,10 @@ export const droppedFunctions = ({
   if (loaded.kind === "missing" || loaded.record.commitSha !== plan.recordCommitSha)
     return { files: [] };
   const { record } = loaded;
-  const ignored = new Set([...plan.changedFiles, ...Object.keys(record.tests)]);
+  const ignored = new Set([
+    ...plan.changedFiles.map(({ filePath }) => filePath),
+    ...Object.keys(record.tests),
+  ]);
   const before = calledFunctions({ callsList: Object.values(record.calls) });
   const now = calledFunctions({
     callsList: [...standInTests.map((testFile) => record.calls[testFile] ?? {}), freshCalls],

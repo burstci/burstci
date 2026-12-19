@@ -61,7 +61,7 @@ export const selectionReportSchema = z.object({
     .optional()
     .describe("Commit of the record the selection compared against; absent without a record."),
   recordCreatedAt: z.string().optional().describe("When that record was made (ISO 8601)."),
-  changedFiles: planSchema.shape.fileChanges.describe(
+  changedFiles: planSchema.shape.changedFiles.describe(
     "Files whose content differs between the record and this checkout, compared by git blob hash.",
   ),
   changedPackages: z

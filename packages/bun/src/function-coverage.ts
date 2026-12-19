@@ -64,7 +64,9 @@ export const createFunctionCoverage = ({
   const globs = ignoredPatterns.map((pattern) => new Bun.Glob(pattern));
   const isIgnored = ({ file }: { file: string }) =>
     globs.some((glob) => glob.match(path.relative(cwd, path.join(plan.root, file))));
-  const changedFiles = new Set(plan.changedFiles.map((file) => path.join(plan.root, file)));
+  const changedFiles = new Set(
+    plan.changedFiles.map(({ filePath }) => path.join(plan.root, filePath)),
+  );
   const calls = new Map<string, Set<number>>();
   const loadedTests = new Set<string>();
 

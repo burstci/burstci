@@ -45,8 +45,7 @@ export const planSchema = z.object({
     }),
   ),
   skippedTests: z.array(z.string()),
-  changedFiles: z.array(z.string()),
-  fileChanges: z.array(fileChangeSchema),
+  changedFiles: z.array(fileChangeSchema),
   changedPackages: z.array(z.string()),
   recordCommitSha: z.string().optional(),
   recordCreatedAt: z.string().optional(),
@@ -79,11 +78,9 @@ const selectFromRecord = ({
     root: base.root,
     coverWholeFiles,
   });
-  const changedFiles = [...selection.changedFiles].sort();
   const recordCommitSha = record.commitSha;
   const changes = {
-    changedFiles,
-    fileChanges: changedFiles.map((filePath) => ({
+    changedFiles: [...selection.changedFiles].sort().map((filePath) => ({
       filePath,
       change: !Object.hasOwn(record.tree, filePath)
         ? ("added" as const)
@@ -119,7 +116,7 @@ const selectFromRecord = ({
       skippedTests: Object.keys(record.tests)
         .filter((testFile) => inProject(testFile) && !selection.tests.has(testFile))
         .sort(),
-      reason: `only tests related to the ${changedFiles.length} files changed since record ${recordCommitSha.slice(0, 10)}`,
+      reason: `only tests related to the ${selection.changedFiles.size} files changed since record ${recordCommitSha.slice(0, 10)}`,
     },
   };
 };
@@ -142,7 +139,6 @@ export const createPlan = ({
     selectedTests: [],
     skippedTests: [],
     changedFiles: [],
-    fileChanges: [],
     changedPackages: [],
   };
   if (repository.kind === "failed")

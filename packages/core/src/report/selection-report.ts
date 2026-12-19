@@ -72,7 +72,7 @@ export const selectionReportOf = ({
       reason: plan.reason,
       recordCommitSha: plan.recordCommitSha,
       recordCreatedAt: plan.recordCreatedAt,
-      changedFiles: plan.fileChanges,
+      changedFiles: plan.changedFiles,
       changedPackages: plan.changedPackages,
       selectedTestCount: plan.selectedTests.length,
       skippedTestCount: plan.skippedTests.length,

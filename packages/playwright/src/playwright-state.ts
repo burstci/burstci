@@ -24,7 +24,7 @@ export const playwrightStateSchema = z.object({
   reason: z.string(),
   selectedTests: planSchema.shape.selectedTests,
   skippedTests: z.array(z.string()),
-  changedFiles: z.array(z.string()),
+  changedFiles: planSchema.shape.changedFiles,
   recordCommitSha: z.string().optional(),
   recordingDirectory: z.string().optional(),
   recorderOptions: z.string().optional(),
