@@ -10,20 +10,20 @@ import {
 import { z } from "zod";
 
 type DependencyKind = "read" | "exists" | "list";
-type ActiveEnvironment = { record: (input: { entry: string }) => void };
+type ActiveRecorder = { record: (input: { entry: string }) => void };
 
-const activeEnvironments = new Set<ActiveEnvironment>();
+const activeRecorders = new Set<ActiveRecorder>();
 const installation: {
   installed: boolean;
   toEntry?: (input: { kind: DependencyKind; value: PathValue }) => { entry?: string };
 } = { installed: false };
 
 const recordAll = ({ kind, value }: { kind: DependencyKind; value: PathValue }) => {
-  if (activeEnvironments.size === 0 || !installation.toEntry) return;
+  if (activeRecorders.size === 0 || !installation.toEntry) return;
   const { entry } = installation.toEntry({ kind, value });
   if (entry === undefined) return;
-  activeEnvironments.forEach((environment) => {
-    environment.record({ entry });
+  activeRecorders.forEach((recorder) => {
+    recorder.record({ entry });
   });
 };
 
@@ -92,14 +92,14 @@ const install = () => {
   });
 };
 
-export const activate = ({ environment }: { environment: ActiveEnvironment }) => {
+export const activate = ({ recorder }: { recorder: ActiveRecorder }) => {
   if (!installation.installed) {
     installation.installed = true;
     install();
   }
-  activeEnvironments.add(environment);
+  activeRecorders.add(recorder);
 };
 
-export const deactivate = ({ environment }: { environment: ActiveEnvironment }) => {
-  activeEnvironments.delete(environment);
+export const deactivate = ({ recorder }: { recorder: ActiveRecorder }) => {
+  activeRecorders.delete(recorder);
 };

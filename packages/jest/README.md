@@ -36,4 +36,4 @@ On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before 
 ## Known limitations
 
 - Passing `--reporters` on the CLI removes the burstci reporter, so the record cannot be saved (selection still works).
-- A custom `runner` that does not use the test environment (one that runs each test file in its own child process, for example) cannot be recorded, so every test keeps running and burstci says so.
+- A custom `runner` that does not use the Jest runtime (one that runs each test file in its own child process, for example) cannot be recorded, so every test keeps running and burstci says so.

@@ -147,28 +147,41 @@ export const saveRecording = ({
   };
   const { filePath } = saveRecord({ root, record });
   removeRecordingDirectory({ directory: recordingDirectory });
-  return { filePath, testCount: Object.keys(record.tests).length, missCheck, totals };
+  const unrecordedCount = Object.keys(durationsMs).filter((test) => !(test in record.tests)).length;
+  return {
+    filePath,
+    testCount: Object.keys(record.tests).length,
+    unrecordedCount,
+    missCheck,
+    totals,
+  };
 };
 
 export const finishRecording = (
   result: RecordingResult,
-): { filePath: string; testCount: number } => {
-  const { filePath, testCount, missCheck, totals } = saveRecording({
+): { filePath: string; testCount: number; unrecordedCount: number } => {
+  const { filePath, testCount, unrecordedCount, missCheck, totals } = saveRecording({
     ...result,
     base: recordingBase({ root: result.root, project: result.project }).base,
   });
   reportMissCheck({ missCheck, totals });
-  return { filePath, testCount };
+  return { filePath, testCount, unrecordedCount };
 };
 
 export const recordedMessage = ({
   root,
   filePath,
   testCount,
+  unrecordedCount,
 }: {
   root: string;
   filePath: string;
   testCount: number;
+  unrecordedCount: number;
 }): { message: string } => ({
-  message: `burstci: recorded dependencies of ${testCount} test files (${path.relative(root, filePath)})\n`,
+  message: `burstci: recorded dependencies of ${testCount} test files (${path.relative(root, filePath)})${
+    unrecordedCount > 0
+      ? `; ${unrecordedCount} test files ran without being recorded, so they run every time`
+      : ""
+  }\n`,
 });

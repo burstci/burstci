@@ -10,6 +10,7 @@ import {
   reportPlan,
 } from "@burstci/core";
 import { z } from "zod";
+import { loadedJestRuntime, wrappedRuntime } from "./runtime-settings";
 import {
   type JestConfig,
   jestConfigSchema,
@@ -58,34 +59,35 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
     const { mode: modeOption } = optionsSchema.parse(options);
     const { plan } = createPlan({ cwd: root, projectRoot: root, modeOption });
     reportPlan({ plan });
-    const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
-    const projectSettings = ({ project }: { project: JestConfig }) => ({
-      ...(plan.runAll
-        ? {}
-        : {
-            testPathIgnorePatterns: [
-              ...(project.testPathIgnorePatterns ?? ["/node_modules/"]),
-              ...plan.skippedTests.map(
-                (testFile) => `^${escapeRegExp({ text: path.join(plan.root, testFile) }).escaped}$`,
-              ),
-            ],
-          }),
-      ...(recording
-        ? {
-            testEnvironment: path.join(__dirname, "environment.js"),
-            testEnvironmentOptions: {
-              ...project.testEnvironmentOptions,
-              burstciBaseEnvironment:
-                project.testEnvironment ?? userConfig.testEnvironment ?? "node",
-            },
-            ...wrappedTransforms({
-              transform: project.transform,
-              rootDir: path.resolve(directory, project.rootDir ?? userConfig.rootDir ?? "."),
-              recordingDirectory: recording.recordingDirectory,
+    const recording = plan.shouldRecord
+      ? { ...recordingEnvironment(), ...loadedJestRuntime() }
+      : undefined;
+    const projectSettings = ({ project }: { project: JestConfig }) => {
+      const rootDir = path.resolve(directory, project.rootDir ?? userConfig.rootDir ?? ".");
+      return {
+        ...(plan.runAll
+          ? {}
+          : {
+              testPathIgnorePatterns: [
+                ...(project.testPathIgnorePatterns ?? ["/node_modules/"]),
+                ...plan.skippedTests.map(
+                  (testFile) =>
+                    `^${escapeRegExp({ text: path.join(plan.root, testFile) }).escaped}$`,
+                ),
+              ],
             }),
-          }
-        : {}),
-    });
+        ...(recording
+          ? {
+              ...wrappedRuntime({ project, rootDir, jestRuntime: recording.jestRuntime }),
+              ...wrappedTransforms({
+                transform: project.transform,
+                rootDir,
+                recordingDirectory: recording.recordingDirectory,
+              }),
+            }
+          : {}),
+      };
+    };
     const projects = userConfig.projects?.map((project) => {
       const parsed = jestConfigSchema.safeParse(project);
       return parsed.success
