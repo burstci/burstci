@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { threadId } from "node:worker_threads";
 import { coreEnvironment } from "../environment";
-import { guarded, type ReportFailure, withCleanup } from "../failure";
+import { attempt, type ReportFailure, reportToStandardError, withCleanup } from "../failure";
 import type { FunctionMap } from "../functions/function-map";
 import type { DependencyKind } from "../record";
 import { type PathValue, recordingEntry } from "./entry-path";
@@ -15,8 +15,6 @@ const sameTests = ({ left, right }: { left: string[]; right: string[] }): boolea
 
 export const createWriter = ({ directory }: { directory: string }) => {
   const appendFileSync = fs.appendFileSync;
-  const existsSync = fs.existsSync;
-  fs.mkdirSync(directory, { recursive: true });
   const outputFile = path.join(directory, `${process.pid}-${threadId}.jsonl`);
   const failureFile = path.join(directory, `${process.pid}-${threadId}${FAILURE_FILE_EXTENSION}`);
   const reportedLabels = new Set<string>();
@@ -29,13 +27,34 @@ export const createWriter = ({ directory }: { directory: string }) => {
     silentDepth: 0,
   };
 
+  const append = ({
+    label,
+    filePath,
+    text,
+    report,
+  }: {
+    label: string;
+    filePath: string;
+    text: string;
+    report: ReportFailure;
+  }) => {
+    const result = attempt({ run: () => appendFileSync(filePath, text) });
+    if (result.kind === "succeeded") return;
+    if (result.code === "ENOENT") {
+      state.closed = true;
+      return;
+    }
+    report({ label, message: result.message });
+  };
+
   const reportFailure: ReportFailure = (failure) => {
     if (state.closed || reportedLabels.has(failure.label)) return;
     reportedLabels.add(failure.label);
-    guarded({
+    append({
       label: "writing a recording failure",
-      run: () => appendFileSync(failureFile, `${JSON.stringify(failure)}\n`),
-      fallback: undefined,
+      filePath: failureFile,
+      text: `${JSON.stringify(failure)}\n`,
+      report: reportToStandardError,
     });
   };
   const seen = new Set<string>();
@@ -45,10 +64,6 @@ export const createWriter = ({ directory }: { directory: string }) => {
 
   const flush = () => {
     if (state.closed || pending.size + pendingCalls.size + pendingFunctionMaps.size === 0) return;
-    if (!existsSync(directory)) {
-      state.closed = true;
-      return;
-    }
     const line = `${JSON.stringify({
       tests: state.tests,
       dependencies: [...pending],
@@ -60,10 +75,10 @@ export const createWriter = ({ directory }: { directory: string }) => {
     pending.clear();
     pendingCalls.clear();
     pendingFunctionMaps.clear();
-    guarded({
+    append({
       label: "writing the recording",
-      run: () => appendFileSync(outputFile, line),
-      fallback: undefined,
+      filePath: outputFile,
+      text: line,
       report: reportFailure,
     });
   };
