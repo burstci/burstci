@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { planSchema } from "../plan";
-import { reasonKindSchema } from "./reason-kinds";
+import { reasonKindSchema } from "../select/reason-kinds";
 
 export const SKIPPED_BECAUSE =
   "None of the files, functions, directory listings, or packages the test used in the recorded run changed since the record.";

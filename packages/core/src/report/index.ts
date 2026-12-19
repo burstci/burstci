@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { coreEnvironment } from "../environment";
 import { guarded } from "../failure";
 import type { Plan } from "../plan";
+import { reasonText } from "../select/reason-kinds";
 import { selectionReportOf, writeSelectionReport } from "./selection-report";
 import { REPORT_LOG_MARKER, type SelectionReport, type TestTool } from "./selection-report-schema";
 
@@ -25,7 +26,7 @@ const terminalLines = ({ plan }: { plan: Plan }): { lines: string[] } => {
     lines: [
       ...plan.selectedTests
         .slice(0, SHOWN_IN_TERMINAL)
-        .map(([testFile, reason]) => `  run ${testFile}  <- ${reason}`),
+        .map(({ testFile, reason }) => `  run ${testFile}  <- ${reasonText({ reason }).text}`),
       ...(hidden > 0 ? [`  ... and ${hidden} more`] : []),
     ],
   };
@@ -62,7 +63,10 @@ const summaryMarkdown = ({
   if (plan.runAll) return { markdown: `${title}${guide}${details}\n\n` };
   const rows = plan.selectedTests
     .slice(0, SHOWN_IN_SUMMARY)
-    .map(([testFile, reason]) => `| ${testFile} | ${reason.replace(/\|/g, "\\|")} |`);
+    .map(
+      ({ testFile, reason }) =>
+        `| ${testFile} | ${reasonText({ reason }).text.replace(/\|/g, "\\|")} |`,
+    );
   const table = rows.length ? `\n\n| Test file | Reason |\n|---|---|\n${rows.join("\n")}` : "";
   const skipped = plan.skippedTests.length
     ? `\n\n<details><summary>Skipped ${plan.skippedTests.length} test files (nothing they read changed)</summary>\n\n${plan.skippedTests.slice(0, SKIPPED_IN_SUMMARY).join("\n")}\n</details>`

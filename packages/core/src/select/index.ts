@@ -7,6 +7,7 @@ import type { RecordData } from "../record";
 import { type Snapshot, TSCONFIG_PATTERN } from "../snapshot";
 import { ancestorDirectories, packageDirectoriesOf } from "./directories";
 import { reasonToRun, type SelectionContext } from "./per-test";
+import type { Reason } from "./reason-kinds";
 import {
   CI_CONFIG_PATTERN,
   packageChanges,
@@ -18,7 +19,7 @@ import {
 
 export type Selection =
   | { runAll: true; reason: string; changedFiles: Set<string> }
-  | { runAll: false; tests: Map<string, string>; changedFiles: Set<string> };
+  | { runAll: false; tests: Map<string, Reason>; changedFiles: Set<string> };
 
 const mainProcessOnlyFiles = ({ record }: { record: RecordData }): { files: Set<string> } => {
   const readByTests = new Set(
@@ -163,7 +164,7 @@ export const selectTests = ({
         currentTree.has(filePath) &&
         !Object.hasOwn(record.tests, filePath),
     )
-    .map((filePath) => [filePath, "new"] as const);
+    .map((filePath) => [filePath, { kind: "new", subject: "" }] as const);
   return {
     selection: { runAll: false, tests: new Map([...recordedTests, ...newTests]), changedFiles },
   };

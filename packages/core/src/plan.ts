@@ -5,6 +5,7 @@ import { modeSchema } from "./environment";
 import { attempt } from "./failure";
 import { repositoryRoot } from "./git";
 import { selectTests } from "./select/index";
+import { reasonKindSchema } from "./select/reason-kinds";
 import { packageChanges } from "./select/rules";
 import { takeSnapshot } from "./snapshot";
 import { loadLatestRecord } from "./store/index";
@@ -38,7 +39,12 @@ export const planSchema = z.object({
   runAll: z.boolean(),
   shouldRecord: z.boolean(),
   reason: z.string(),
-  selectedTests: z.array(z.tuple([z.string(), z.string()])),
+  selectedTests: z.array(
+    z.object({
+      testFile: z.string(),
+      reason: z.object({ kind: reasonKindSchema, subject: z.string() }),
+    }),
+  ),
   skippedTests: z.array(z.string()),
   changedFiles: z.array(z.string()),
   fileChanges: z.array(fileChangeSchema),
@@ -111,7 +117,9 @@ const selectFromRecord = ({
       ...changes,
       runAll: false,
       shouldRecord: false,
-      selectedTests: [...selection.tests].filter(([testFile]) => inProject(testFile)),
+      selectedTests: [...selection.tests]
+        .filter(([testFile]) => inProject(testFile))
+        .map(([testFile, reason]) => ({ testFile, reason })),
       skippedTests: Object.keys(record.tests)
         .filter((testFile) => inProject(testFile) && !selection.tests.has(testFile))
         .sort(),

@@ -104,7 +104,7 @@ export const createFunctionCoverage = ({
     const ranTests = new Set(ran.flatMap(({ tests }) => tests));
     const existing = (testFile: string) => fs.existsSync(path.join(plan.root, testFile));
     const waiting = plan.selectedTests
-      .map(([testFile]) => testFile)
+      .map(({ testFile }) => testFile)
       .filter((testFile) => !ranTests.has(testFile) && existing(testFile));
     if (waiting.length > 0) return;
     fs.writeFileSync(checkedFile, "");

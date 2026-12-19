@@ -5,8 +5,8 @@ import { coreEnvironment } from "../environment";
 import { attempt } from "../failure";
 import { headCommitSha } from "../git";
 import type { Plan } from "../plan";
+import { REASON_KINDS, type Reason, reasonText } from "../select/reason-kinds";
 import { projectKey, storeDirectory } from "../store/index";
-import { REASON_KINDS, reasonKindSchema } from "./reason-kinds";
 import {
   type runSchema,
   type SelectionReport,
@@ -40,15 +40,12 @@ const runOf = (): { run: z.infer<typeof runSchema> } => {
   };
 };
 
-const selectedTestOf = ({ testFile, reason }: { testFile: string; reason: string }) => {
-  const [kind, ...subject] = reason.split(":");
-  return {
-    testFile,
-    reasonKind: reasonKindSchema.parse(kind),
-    reasonSubject: subject.join(":"),
-    reason,
-  };
-};
+const selectedTestOf = ({ testFile, reason }: { testFile: string; reason: Reason }) => ({
+  testFile,
+  reasonKind: reason.kind,
+  reasonSubject: reason.subject,
+  reason: reasonText({ reason }).text,
+});
 
 export const selectionReportOf = ({
   plan,
@@ -79,9 +76,7 @@ export const selectionReportOf = ({
       changedPackages: plan.changedPackages,
       selectedTestCount: plan.selectedTests.length,
       skippedTestCount: plan.skippedTests.length,
-      selectedTests: plan.selectedTests.map(([testFile, reason]) =>
-        selectedTestOf({ testFile, reason }),
-      ),
+      selectedTests: plan.selectedTests.map(selectedTestOf),
       skippedTests: plan.skippedTests,
       skippedTestsBecause: SKIPPED_BECAUSE,
       reasonKinds: REASON_KINDS,

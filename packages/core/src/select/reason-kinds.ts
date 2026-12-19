@@ -17,7 +17,15 @@ export const reasonKindSchema = z.enum([
   "resolve",
 ]);
 
-export const REASON_KINDS: Record<z.infer<typeof reasonKindSchema>, string> = {
+export type ReasonKind = z.infer<typeof reasonKindSchema>;
+
+export type Reason = { kind: ReasonKind; subject: string };
+
+export const reasonText = ({ reason }: { reason: Reason }): { text: string } => ({
+  text: reason.subject === "" ? reason.kind : `${reason.kind}:${reason.subject}`,
+});
+
+export const REASON_KINDS: Record<ReasonKind, string> = {
   self: "The test file itself changed.",
   new: "The test file is new since the record, so nothing is known about what it reads.",
   "previous-failure": "The test failed in the recorded run, so it runs until it passes.",
