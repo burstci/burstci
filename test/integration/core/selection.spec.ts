@@ -50,6 +50,24 @@ describe.each(CORE_VERSIONS)("core selection on the $name Node", ({ name, node }
       reason: "owner:packages/lib via packages/lib/cache.txt",
     },
     {
+      title: "an ignored file follows the local packages its package depends on",
+      files: { "packages/builder/template.txt": "template2\n" },
+      tests: ["test/lib.test.mjs"],
+      reason: "owner:packages/builder via packages/lib/cache.txt",
+    },
+    {
+      title: "an ignored file follows a local package written as an alias",
+      files: { "packages/aliased/helper.txt": "helper2\n" },
+      tests: ["test/lib.test.mjs"],
+      reason: "owner:packages/aliased via packages/lib/cache.txt",
+    },
+    {
+      title: "an ignored file follows a local package written as a path",
+      files: { "packages/linked-folder/linked.txt": "linked2\n" },
+      tests: ["test/lib.test.mjs"],
+      reason: "owner:packages/linked-folder via packages/lib/cache.txt",
+    },
+    {
       title: "an extended tsconfig runs the tests reading its directory",
       files: { "configs/tsconfig.base.json": STRICT_TSCONFIG },
       tests: ["test/lib.test.mjs"],
@@ -105,6 +123,13 @@ describe.each(CORE_VERSIONS)("core selection on the $name Node", ({ name, node }
     const { tests } = select();
     restore();
     expect(tests).toEqual(["test/other.test.mjs"]);
+  });
+
+  test("a deleted package.json of a package with an ignored file", () => {
+    workspace.remove({ file: "packages/lib/package.json" });
+    const { tests } = select();
+    restore();
+    expect(tests).toEqual(["test/lib.test.mjs"]);
   });
 
   test("a changed test runs itself", () => {
