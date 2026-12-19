@@ -10,6 +10,8 @@ export const functionMapSchema = z.object({
 
 export type FunctionMap = z.infer<typeof functionMapSchema>;
 
+export { parseSync };
+
 export const CALL_PROBE_NAME = "__burstciCall";
 
 const FUNCTION_TYPES = new Set([
