@@ -27,7 +27,6 @@ export const jestConfigSchema = z.looseObject({
   transform: z.record(z.string(), transformEntrySchema).optional(),
   rootDir: z.string().optional(),
   testPathIgnorePatterns: z.array(z.string()).optional(),
-  testEnvironment: z.string().optional(),
   runtime: z.string().optional(),
   moduleLoader: z.string().optional(),
   testEnvironmentOptions: z.record(z.string(), z.json()).optional(),
