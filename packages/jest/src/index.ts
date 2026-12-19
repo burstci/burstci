@@ -57,7 +57,7 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
     const saved = savedConfig();
     if (saved.config) return saved.config;
     const root = path.resolve(directory, userConfig.rootDir ?? ".");
-    if (!checkVersion({ directory }).supported) return { ...userConfig, rootDir: root };
+    if (!checkVersion().supported) return { ...userConfig, rootDir: root };
     const { mode: modeOption } = optionsSchema.parse(options);
     const { plan } = createPlan({ cwd: root, projectRoot: root, modeOption });
     reportPlan({ plan });
