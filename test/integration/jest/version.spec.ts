@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, test } from "vitest";
-import { createWorkspace, installBurstci } from "../../helpers/workspace";
+import { createWorkspace, installBurstci, ranTests } from "../../helpers/workspace";
 
 const ALL_TESTS = ["test/a.test.js", "test/b.test.js"];
 const TEST_RESULT = /(?:PASS|FAIL) (test\/[a-z]+\.test\.js)/g;
@@ -15,7 +15,7 @@ describe("jest 26.6.3, older than 27.5.1", () => {
       args: ["jest", "--verbose"],
       environment: { FIXTURE_MODE: mode },
     });
-    return { output, tests: [...output.matchAll(TEST_RESULT)].map((match) => match[1]).sort() };
+    return { output, ...ranTests({ output, pattern: TEST_RESULT }) };
   };
 
   beforeAll(() => {
