@@ -112,7 +112,7 @@ describe.each(JEST_VERSIONS)("jest $version runtime", ({ version, node, runtimeO
         "jest.config.js": BROKEN_SETUP_CONFIG,
         "sequencer.js": SORTED_SEQUENCER,
         "teardown.js":
-          "module.exports = () => process.stdout.write(`teardown sees ${process.env.BURSTCI_CURRENT_TESTS ?? 'no test'}\\n`)\n",
+          "module.exports = () => process.stdout.write('teardown sees ' + (process.env.BURSTCI_CURRENT_TESTS ?? 'no test') + '\\n')\n",
         "test/broken-setup.js": "throw new Error('broken setup')\n",
         "test/a.broken.js": "test('first', () => {})\n",
         "test/z.broken.js": "test('last', () => {})\n",
@@ -126,5 +126,17 @@ describe.each(JEST_VERSIONS)("jest $version runtime", ({ version, node, runtimeO
     restore();
     expect(output).toContain("broken setup");
     expect(output).toContain("teardown sees no test");
+  });
+
+  test("a tool that reads the config outside jest gets the config", () => {
+    const { output } = workspace.run({
+      command: "node",
+      args: [
+        "-e",
+        "require('./jest.config.js')().then((config) => console.log('config read with ' + config.testMatch))",
+      ],
+      environment: { FIXTURE_MODE: "all" },
+    });
+    expect(output).toContain("config read with <rootDir>/test/*.test.js");
   });
 });
