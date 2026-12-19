@@ -4,7 +4,6 @@ import {
   createPlan,
   type Mode,
   modeOptionSchema,
-  parseJson,
   recorderPath,
   recordingEnvironment,
   reportPlan,
@@ -12,12 +11,8 @@ import {
 import { z } from "zod";
 import { isLoadingProjects, readProjectPaths } from "./project-paths";
 import { wrappedRuntime } from "./runtime-settings";
-import {
-  type JestConfig,
-  jestConfigSchema,
-  jestEnvironment,
-  jestStateSchema,
-} from "./shared-state";
+import { type JestConfig, jestConfigSchema, jestEnvironment } from "./shared-state";
+import { readJestState, writeJestState } from "./state-file";
 import { wrappedTransforms } from "./transforms";
 import { checkVersion } from "./version-check";
 
@@ -41,13 +36,7 @@ const resolveUserConfig = async ({ config }: { config: ConfigInput }) => {
   return { userConfig: jestConfigSchema.parse(resolved) };
 };
 
-const savedConfig = () => {
-  const { value } = parseJson({
-    text: jestEnvironment.read().values.BURSTCI_JEST_STATE,
-    schema: jestStateSchema,
-  });
-  return { config: value?.config };
-};
+const savedConfig = () => ({ config: readJestState().state?.config });
 
 const optionsSchema = z.object({ mode: modeOptionSchema }).prefault({});
 
@@ -122,15 +111,13 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
           BURSTCI_RECORDER_PATH: recorderPath,
         },
       });
-    jestEnvironment.write({
-      values: {
-        BURSTCI_JEST_STATE: JSON.stringify({
-          root: plan.root,
-          project: plan.project,
-          shouldRecord: plan.shouldRecord,
-          recordingDirectory: recording?.recordingDirectory ?? "",
-          config: finalConfig,
-        }),
+    writeJestState({
+      state: {
+        root: plan.root,
+        project: plan.project,
+        shouldRecord: plan.shouldRecord,
+        recordingDirectory: recording?.recordingDirectory ?? "",
+        config: finalConfig,
       },
     });
     return finalConfig;

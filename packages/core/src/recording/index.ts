@@ -50,9 +50,9 @@ const repositoryRelativeFiles = ({ root, files }: { root: string; files: string[
     .map((filePath) => filePath.slice(rootPrefix.length));
 };
 
-const removeRecordingDirectory = ({ directory }: { directory: string }) => {
+export const removeDirectory = ({ directory, label }: { directory: string; label: string }) => {
   guarded({
-    label: `removing the recording directory ${directory}`,
+    label,
     run: () => fs.rmSync(directory, { recursive: true, force: true, maxRetries: 3 }),
     fallback: undefined,
   });
@@ -146,7 +146,10 @@ export const saveRecording = ({
     missCheckTotals: totals,
   };
   const { filePath } = saveRecord({ root, record });
-  removeRecordingDirectory({ directory: recordingDirectory });
+  removeDirectory({
+    directory: recordingDirectory,
+    label: `removing the recording directory ${recordingDirectory}`,
+  });
   const unrecordedCount = Object.keys(durationsMs).filter((test) => !(test in record.tests)).length;
   return {
     filePath,
