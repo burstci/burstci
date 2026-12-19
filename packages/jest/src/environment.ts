@@ -68,13 +68,17 @@ const createEnvironment = ({ args }: { args: object[] }) => {
     name: projectConfig.testEnvironmentOptions.burstciBaseEnvironment,
     rootDir: projectConfig.rootDir,
   });
+  const savedVariables = new Map<string, string | undefined>();
+  Object.entries(environmentVariablesFor({ testPath })).forEach(([key, value]) => {
+    savedVariables.set(key, process.env[key]);
+    process.env[key] = value;
+  });
   const constructed = testEnvironmentSchema.safeParse(Reflect.construct(BaseEnvironment, args));
   if (!constructed.success)
     throw new Error("burstci: the base test environment has no setup or teardown");
   const environment = constructed.data;
   const { setup, teardown } = environment;
   const dependencies = new Set<string>();
-  const savedVariables = new Map<string, string | undefined>();
   const active = {
     record: ({ entry }: { entry: string }) => {
       dependencies.add(entry);
@@ -86,10 +90,6 @@ const createEnvironment = ({ args }: { args: object[] }) => {
       value: async () => {
         await Reflect.apply(setup, environment, []);
         activate({ environment: active });
-        Object.entries(environmentVariablesFor({ testPath })).forEach(([key, value]) => {
-          savedVariables.set(key, process.env[key]);
-          process.env[key] = value;
-        });
       },
     },
     teardown: {
