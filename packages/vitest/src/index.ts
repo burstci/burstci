@@ -18,7 +18,7 @@ import type { Plugin } from "vitest/config";
 import type { Vitest } from "vitest/node";
 import { z } from "zod";
 import { includesBurstci, inlineProjectSchema, inlineProjects } from "./inline-projects";
-import { excludeSkippedTests, testConfig } from "./test-config";
+import { excludeSkippedTests, normalizeExclude, testConfig } from "./test-config";
 import { checkVersion } from "./version-check";
 
 const workerHookPath = fileURLToPath(new URL("./worker-hook.js", import.meta.url));
@@ -131,7 +131,7 @@ const userConfigSchema = z.object({
   root: z.string().optional(),
   test: z
     .object({
-      exclude: z.array(z.string()).optional(),
+      exclude: z.array(z.string()).optional().catch(undefined),
       dir: z.string().optional(),
       reporters: z.custom<string | object>(() => true).optional(),
     })
@@ -164,6 +164,7 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
       if (!includesBurstci({ plugins }))
         Reflect.set(project, "plugins", [...plugins, burstci(options)]);
     });
+    normalizeExclude({ config });
     const userConfig = userConfigSchema.parse(config);
     const root = path.resolve(userConfig.root ?? process.cwd());
     const isRootConfig = state.setup === undefined;
