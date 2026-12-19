@@ -5,14 +5,18 @@
   "type": "module",
   "exports": {
     ".": {
-      "require": "./require.cjs",
+      "require": {
+        "types": "./require.d.cts",
+        "default": "./require.cjs"
+      },
       "default": "./dist/index.js"
     },
     "./worker-hook": "./dist/worker-hook.js"
   },
   "files": [
     "dist",
-    "require.cjs"
+    "require.cjs",
+    "require.d.cts"
   ],
   "scripts": {
     "build": "tsdown",
