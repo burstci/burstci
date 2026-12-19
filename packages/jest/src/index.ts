@@ -10,6 +10,7 @@ import {
   reportPlan,
 } from "@burstci/core";
 import { z } from "zod";
+import { isLoadingProjects, readProjectPaths } from "./project-paths";
 import { wrappedRuntime } from "./runtime-settings";
 import {
   type JestConfig,
@@ -54,6 +55,7 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
   const { directory } = callerDirectory();
   return async (): Promise<JestConfig> => {
     const { userConfig } = await resolveUserConfig({ config });
+    if (isLoadingProjects()) return userConfig;
     const saved = savedConfig();
     if (saved.config) return saved.config;
     const root = path.resolve(directory, userConfig.rootDir ?? ".");
@@ -86,7 +88,11 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
           }
         : {}),
     });
-    const projects = userConfig.projects?.map((project) => {
+    const { projects: projectEntries } = await readProjectPaths({
+      projects: userConfig.projects,
+      rootDir: root,
+    });
+    const projects = projectEntries?.map((project) => {
       const parsed = jestConfigSchema.safeParse(project);
       return parsed.success
         ? { ...parsed.data, ...projectSettings({ project: parsed.data }) }
