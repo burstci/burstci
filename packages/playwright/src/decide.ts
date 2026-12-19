@@ -12,6 +12,7 @@ import {
   type PlaywrightState,
   parseState,
   playwrightEnvironment,
+  playwrightStateSchema,
   SERVER_MARK,
 } from "./playwright-state";
 
@@ -22,9 +23,7 @@ const fallbackState = ({ configDirectory }: { configDirectory: string }): Playwr
   runAll: true,
   shouldRecord: false,
   reason: "could not decide",
-  selectedTests: [],
   skippedTests: [],
-  changedFiles: [],
   configDirectory,
 });
 
@@ -36,14 +35,14 @@ const stateFromPlan = ({
   modeOption: ModeOption;
 }) => {
   const { plan } = createPlan({ cwd: configDirectory, projectRoot: configDirectory, modeOption });
-  reportPlan({ plan, write: (text) => process.stderr.write(`${text}\n`) });
+  reportPlan({ plan, testTool: "playwright", write: (text) => process.stderr.write(`${text}\n`) });
   const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
-  const state: PlaywrightState = {
+  const state = playwrightStateSchema.parse({
     ...plan,
     recordingDirectory: recording?.recordingDirectory,
     recorderOptions: recording ? `--import=${recorderPath}` : undefined,
     configDirectory,
-  };
+  });
   return { state };
 };
 
