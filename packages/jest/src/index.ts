@@ -56,7 +56,7 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
     const root = path.resolve(directory, userConfig.rootDir ?? ".");
     const { mode: modeOption } = optionsSchema.parse(options);
     const { plan } = createPlan({ cwd: root, projectRoot: root, modeOption });
-    reportPlan({ plan });
+    reportPlan({ plan, testTool: "jest" });
     const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
     const projectSettings = ({ project }: { project: JestConfig }) => ({
       ...(plan.runAll

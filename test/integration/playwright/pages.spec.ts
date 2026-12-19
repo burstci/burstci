@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { beforeAll, describe, expect, test } from "vitest";
+import { writtenSelectionReports } from "../../helpers/selection-report";
 import { burstciLine, createWorkspace } from "../../helpers/workspace";
 import { preparePagesFixture } from "./helpers/pages-fixture";
 import { PLAYWRIGHT_VERSIONS, runPlaywright } from "./helpers/session";
@@ -59,6 +60,9 @@ describe.each(PLAYWRIGHT_VERSIONS)("playwright $version pages", ({ version, node
 
   test("no change runs nothing in main", () => {
     expect(run({ mode: "select" }).tests).toEqual([]);
+    expect(writtenSelectionReports({ workspace }).reports).toContainEqual(
+      expect.objectContaining({ testTool: "playwright", mode: "select" }),
+    );
   });
 
   test.each<{

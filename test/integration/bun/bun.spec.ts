@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { beforeAll, describe, expect, test } from "vitest";
+import { writtenSelectionReports } from "../../helpers/selection-report";
 import { burstciLine, createWorkspace, installBurstci } from "../../helpers/workspace";
 import { SUMMARY_LINE } from "./helpers/summary";
 
@@ -99,6 +100,9 @@ export const b = () => fs.readFileSync(new URL('./data.json', import.meta.url), 
 
   test("no change runs only the test that spawns a subprocess", () => {
     expect(run({ mode: "select" }).summary).toBe("1 pass 5 skip 0 fail");
+    expect(writtenSelectionReports({ workspace }).reports).toContainEqual(
+      expect.objectContaining({ testTool: "bun", mode: "select" }),
+    );
   });
 
   test.each<{
