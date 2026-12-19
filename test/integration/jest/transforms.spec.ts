@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, test } from "vitest";
 import { createWorkspace, installBurstci, type NodeVersion } from "../../helpers/workspace";
 
@@ -37,17 +36,11 @@ const READER =
 
 describe.each(JEST_VERSIONS)("jest $version transforms", ({ version, node }) => {
   const workspace = createWorkspace({ name: `jest-transforms-${version}`, node });
-  const run = ({
-    mode,
-    environment = {},
-  }: {
-    mode: string;
-    environment?: Record<string, string>;
-  }) => {
+  const run = ({ mode }: { mode: string }) => {
     const { output } = workspace.run({
       command: "npx",
       args: ["jest", "--verbose", "--runInBand"],
-      environment: { FIXTURE_MODE: mode, ...environment },
+      environment: { FIXTURE_MODE: mode },
     });
     return { output, tests: [...output.matchAll(TEST_RESULT)].map((match) => match[1]).sort() };
   };
@@ -98,14 +91,11 @@ describe.each(JEST_VERSIONS)("jest $version transforms", ({ version, node }) => 
   });
 
   test("a transformer folder that cannot be made leaves the transforms as they were", () => {
-    const transformer = workspace.inside({
-      file: "node_modules/@burstci/jest/dist/transformer.js",
-    });
-    const hash = createHash("sha256").update(transformer.filePath).digest("hex").slice(0, 16);
-    workspace.write({ files: { [`tmp/burstci-jest-transformers-${hash}`]: "blocked\n" } });
-    const temporary = workspace.inside({ file: "tmp" }).filePath;
-    const { output } = run({ mode: "all", environment: { TMPDIR: temporary } });
-    workspace.remove({ file: "tmp" });
+    const folder = "node_modules/.cache/burstci-jest-transformers";
+    workspace.remove({ file: folder });
+    workspace.write({ files: { [folder]: "blocked\n" } });
+    const { output } = run({ mode: "all" });
+    workspace.remove({ file: folder });
     expect(output).toContain("preparing one burstci transformer per Jest transform pattern");
     expect(output).toContain("Tests:       3 passed, 3 total");
   });

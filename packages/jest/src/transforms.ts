@@ -1,34 +1,37 @@
-import { createHash } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { guarded } from "@burstci/core";
 import type { JestConfig } from "./shared-state";
 
 const TRANSFORMER_PATH = path.join(__dirname, "transformer.js");
 const STUB_SOURCE = `module.exports = require(${JSON.stringify(TRANSFORMER_PATH)});\n`;
-const STUB_DIRECTORY = path.join(
-  os.tmpdir(),
-  `burstci-jest-transformers-${createHash("sha256").update(TRANSFORMER_PATH).digest("hex").slice(0, 16)}`,
-);
 
-const stubPath = ({ index }: { index: number }): string => {
-  const file = path.join(STUB_DIRECTORY, `${index}.cjs`);
+const stubPath = ({ directory, index }: { directory: string; index: number }): string => {
+  const file = path.join(directory, `${index}.cjs`);
   const temporary = `${file}.${process.pid}`;
   fs.writeFileSync(temporary, STUB_SOURCE);
   fs.renameSync(temporary, file);
   return file;
 };
 
-const transformerPaths = ({ count }: { count: number }): { paths?: string[] } =>
+const transformerPaths = ({
+  count,
+  rootDir,
+}: {
+  count: number;
+  rootDir: string;
+}): { paths?: string[] } =>
   guarded<{ paths?: string[] }>({
     label: "preparing one burstci transformer per Jest transform pattern",
     run: () => {
-      fs.mkdirSync(STUB_DIRECTORY, { recursive: true });
+      const directory = path.join(rootDir, "node_modules", ".cache", "burstci-jest-transformers");
+      fs.mkdirSync(directory, { recursive: true });
       return {
         paths: [
           TRANSFORMER_PATH,
-          ...Array.from({ length: count - 1 }, (_, offset) => stubPath({ index: offset + 1 })),
+          ...Array.from({ length: count - 1 }, (_, offset) =>
+            stubPath({ directory, index: offset + 1 }),
+          ),
         ],
       };
     },
@@ -44,7 +47,7 @@ export const wrappedTransforms = ({
 }): { transform?: JestConfig["transform"] } => {
   if (transform === undefined) return {};
   const entries = Object.entries(transform);
-  const { paths } = transformerPaths({ count: entries.length });
+  const { paths } = transformerPaths({ count: entries.length, rootDir });
   if (paths === undefined) return {};
   return {
     transform: Object.fromEntries(
