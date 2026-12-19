@@ -21,6 +21,7 @@ const TEST_FILE_PATTERN = /[._](test|spec)\.[cm]?[jt]sx?$/;
 const SCRIPT_PATTERN = /^(?!.*\/node_modules\/).*\.[cm]?[jt]sx?$/;
 const testApiPath = fileURLToPath(new URL("./test-api.js", import.meta.url));
 const BUN_TEST_IMPORT = /(from\s*)["']bun:test["']/g;
+const HASHBANG = /^#![^\n]*/;
 const SKIPPED_TEST_STUB = `import { test } from "bun:test";\ntest.skip("burstci: skipped because nothing it reads changed", () => {});\n`;
 
 const bunEnvironment = defineEnvironment({
@@ -42,7 +43,7 @@ const resolvedImports = ({
   if (!transpiler) return { imports: [] };
   const imports = guarded({
     label: `scanning the imports of ${file}`,
-    run: () => transpiler.scanImports(source),
+    run: () => transpiler.scanImports(source.replace(HASHBANG, "")),
     fallback: [],
   });
   return {
