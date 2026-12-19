@@ -44,6 +44,13 @@ const generatedFileChange = ({
   if (visited.has(filePath)) return {};
   const nextVisited = new Set([...visited, filePath]);
   const sources = context.record.generatedFiles[filePath];
+  if (sources.commands.includes(UNRECORDED_SUBPROCESS)) return { cause: "subprocess" };
+  const { reason: listing } = listingChange({
+    dependencies: sources,
+    recorded: context.recorded,
+    current: context.current,
+  });
+  if (listing !== undefined) return { cause: listing };
   const changedSource = sources.readFiles.find((source) => context.changedFiles.has(source));
   if (changedSource !== undefined) return { cause: changedSource };
   const nestedCause = sources.readFiles

@@ -1,14 +1,26 @@
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
 import type { JestConfig } from "./shared-state";
 
 const TRANSFORMER_PATH = path.join(__dirname, "transformer.js");
 
+const transformerCopy = ({ recordingDirectory }: { recordingDirectory: string }) => {
+  const directory = path.join(recordingDirectory, "transformers");
+  const filePath = path.join(directory, `${randomUUID()}.js`);
+  fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(filePath, `module.exports = require(${JSON.stringify(TRANSFORMER_PATH)});\n`);
+  return { filePath };
+};
+
 export const wrappedTransforms = ({
   transform,
   rootDir,
+  recordingDirectory,
 }: {
   transform: JestConfig["transform"];
   rootDir: string;
+  recordingDirectory: string;
 }): { transform?: JestConfig["transform"] } =>
   transform === undefined
     ? {}
@@ -21,7 +33,10 @@ export const wrappedTransforms = ({
             });
             return [
               pattern,
-              [TRANSFORMER_PATH, { burstciTransformer: resolved, burstciOptions: options }],
+              [
+                transformerCopy({ recordingDirectory }).filePath,
+                { burstciTransformer: resolved, burstciOptions: options },
+              ],
             ];
           }),
         ),
