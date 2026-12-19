@@ -62,6 +62,7 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
       restore();
       expect(tests).toEqual(READING_DATA);
       expect(output).not.toContain("test/a.test.ts");
+      expect(output).not.toContain('The "flat" project applies the same plugin');
     });
 
     test("inline projects without isolation keep one signal handler per worker", () => {
