@@ -1,16 +1,12 @@
 import path from "node:path";
-import { z } from "zod";
 import type { JestConfig } from "./shared-state";
+import { loadedJestCore, packageSchema } from "./version-check";
 
 const RUNTIME_PATH = path.join(__dirname, "runtime.js");
-const JEST_CORE_BUILD = `${path.sep}@jest${path.sep}core${path.sep}build${path.sep}`;
 const FIRST_VERSION_WITH_RUNTIME_OPTION = 28;
-const packageSchema = z.looseObject({ version: z.string() });
 
 const jestRuntime = () => {
-  const coreFile = z
-    .string()
-    .parse(Object.keys(require.cache).find((file) => file.includes(JEST_CORE_BUILD)));
+  const { coreFile } = loadedJestCore();
   const runnerPackage = require.resolve("jest-runner/package.json", {
     paths: [path.dirname(coreFile)],
   });
