@@ -10,7 +10,7 @@ A Jest config wrapper that runs only the tests affected by your change. See the 
 npm install --save-dev @burstci/jest
 ```
 
-Jest 27 to 30 and Node 22.12 or later are supported.
+Jest 27 to 30 and Node 22.12 or later are supported. On an older Jest, burstci says so and every test runs without recording.
 
 ## Setup
 

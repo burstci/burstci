@@ -18,6 +18,7 @@ import {
   jestStateSchema,
 } from "./shared-state";
 import { wrappedTransforms } from "./transforms";
+import { checkVersion } from "./version-check";
 
 type ConfigInput = JestConfig | (() => JestConfig | Promise<JestConfig>);
 
@@ -56,6 +57,7 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
     const saved = savedConfig();
     if (saved.config) return saved.config;
     const root = path.resolve(directory, userConfig.rootDir ?? ".");
+    if (!checkVersion().supported) return { ...userConfig, rootDir: root };
     const { mode: modeOption } = optionsSchema.parse(options);
     const { plan } = createPlan({ cwd: root, projectRoot: root, modeOption });
     reportPlan({ plan, testTool: "jest" });
