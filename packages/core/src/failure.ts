@@ -35,6 +35,20 @@ export const withCleanup = <Result>({
   }
 };
 
+export const withCleanupAsync = async <Result>({
+  run,
+  cleanup,
+}: {
+  run: () => Promise<Result>;
+  cleanup: () => void;
+}): Promise<Result> => {
+  try {
+    return await run();
+  } finally {
+    cleanup();
+  }
+};
+
 export const attemptAsync = async <Result>({
   run,
 }: {

@@ -57,12 +57,80 @@ steps:
       XXX: ${{ steps.burstci.outputs.mode }}
 ```
 
+## 選んだ理由の記録
+
+`select` でも `all` でも、毎回のテストで、各テストを流した理由と流さなかったテストを `.burstci/last-selection.json` (サブディレクトリのプロジェクトは `last-selection-<project>.json` で、`/` など英数字・`_`・`.`・`-` 以外の文字は `_` に置き換え。`packages/web` なら `last-selection-packages_web.json`) に書き、burstci の出力の最後にそのパスを出します。
+形は [schemas/selection-report-v1.schema.json](schemas/selection-report-v1.schema.json) にあり、ファイル自体にも読み方 (`about`) と理由の種類の説明 (`reasonKinds`) が入るので、この説明が無くても読めます。
+
+抜粋です (`about`・`reasonKinds`・`run` の一部の項目は省いています)。
+
+```json
+{
+  "formatVersion": 1,
+  "commitSha": "4be1…",
+  "run": {
+    "kind": "github-actions",
+    "runUrl": "https://github.com/example/shop/actions/runs/42",
+    "eventName": "pull_request",
+    "baseRef": "main"
+  },
+  "testTool": "vitest",
+  "mode": "select",
+  "modeSource": "option",
+  "runAll": false,
+  "recordCommitSha": "9c0d…",
+  "changedFiles": [{ "filePath": "src/cart.ts", "change": "modified" }],
+  "selectedTestCount": 1,
+  "skippedTestCount": 41,
+  "selectedTests": [
+    {
+      "testFile": "test/cart.test.ts",
+      "reasonKind": "function",
+      "reasonSubject": "src/cart.ts#3",
+      "reason": "function:src/cart.ts#3"
+    }
+  ],
+  "skippedTests": ["test/user.test.ts"]
+}
+```
+
+| 項目                                    | 意味                                                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `commitSha`, `run`                      | テストした commit (最初の commit の前や git の外では無し) と、GitHub Actions では run の URL・job・イベント・ref。 |
+| `testTool`                              | 書いたプラグイン。                                                                                                 |
+| `project`                               | テストのプロジェクトの、repo の root からのディレクトリ。root なら空。                                             |
+| `mode`, `modeSource`                    | モードと、それが option から来たか、option が不正で `all` に戻したか。                                             |
+| `runAll`, `shouldRecord`, `reason`      | 全件を流したか、この回で各テストが読むファイルを記録するかと、その理由 (ログに出る文)。                            |
+| `recordCommitSha`, `recordCreatedAt`    | 比べた記録。                                                                                                       |
+| `changedFiles`                          | git の blob hash が記録と違うファイル。`added`・`removed`・`modified`。                                            |
+| `changedPackages`                       | lockfile の版が記録と違うパッケージ。                                                                              |
+| `selectedTestCount`, `skippedTestCount` | 流したテストファイルと流さなかったテストファイルの数。                                                             |
+| `selectedTests`                         | 流したテストごとに、理由の種類 (`reasonKind`) と指す先 (`reasonSubject`)。                                         |
+| `skippedTests`                          | 記録した回に使ったものが何も変わらず、流さなかったテスト。                                                         |
+
+GitHub Actions では、job のログにも `burstci selection report` の畳んだ group で、`burstci-selection-report:` で始まる 1 行の JSON を出し、step summary に選んだテストと理由の表、流さなかったテスト、残りの項目の JSON を足します。
+AI に読ませるには、run の頁を開ける AI なら run のリンクを、そうでなければ下の upload したファイルを渡します。API で job のログを落とすにはトークンが要ります。
+
+選び方を確かめるには、同じ commit で全件を流した結果と比べます。流さなかったテストがそこで落ちれば見落とし、理由が当てはまらないのに流したテストは無駄です。
+たとえば AI に run のリンクを渡して「この run の burstci の選択の記録を読み、変わったファイルの影響を受けそうなのに流さなかったテストと、理由がおかしい流したテストを挙げて」と頼みます。
+
+job の後にファイルを残すには upload します。
+
+```yaml
+- uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+  if: always()
+  with:
+    name: burstci-selection
+    path: .burstci/last-selection*.json
+    include-hidden-files: true
+```
+
 ## しくみ
 
 1. **`all`** (main への push など): 全部のテストを流しながら、テストファイルごとに読んだファイル・有無を確かめたパス・一覧を取ったフォルダを、その commit の全ファイルの blob hash と一緒に残します。
 2. **`select`** (PR・手元): 記録の時と今の blob hash を比べ、変わったファイルを読んだテストと新しいテストを流します。
 3. **関数単位の選択**: bun と、Node 22.15 以上で Node 自身のモジュール読み込みを通るファイルでは、記録の時に各関数へ呼び出しの印を差し込み、関数の中身ごとと関数の外の hash を残します。ファイルの変更が関数の中だけなら、そのファイルを読み込んだテストのうち、その関数を呼んだテストだけを流します。関数の外の変更・子プロセスや worker を起こしたテスト・`fs` でも読んだファイルは、ファイル単位に戻します。bun はテストファイルを 1 つのプロセスで流すので、前に流れたテストファイルの呼び出しも数えます。
-4. **`select` が依存を追えない時**: 判断しにくい変更 (テストツールの設定・CI の手順・親プロセスだけが読むファイル・pnpm 以外の lockfile) や記録が無い時は、全部流します。git に commit された記録は使いません (PR が自分で記録を持ち込めないように)。bun で子プロセスや worker を起こしたテストは、その中を記録できないので毎回流します。
+4. **`select` が依存を追えない時**: 判断しにくい変更 (テストツールの設定・CI の手順・親プロセスだけが読むファイル・pnpm 以外の lockfile) や記録が無い時は、全部流します。git に commit された記録は使いません (PR が自分で記録を持ち込めないように)。bun で子プロセスや worker を起こしたテストは、その中を記録できないので毎回流します。Node 以外のプログラム (ネイティブのバンドラなど) を起動したテストも同じく毎回流します。ただし `cat` や `grep` のように引数のファイルだけを読む道具と、Playwright が起動するブラウザは除きます。
 5. **`all` の回ごとの答え合わせ**: 新しい記録を残す前に、前の記録で `select` ならどのテストを選んだかを出し、落ちたテストファイルが全部その中にあるかを確かめます。結果と累計 (確かめた回数・落ちた回数・見落としたテストファイル) をログと GitHub の step summary に出し、見落としがあれば警告も出します。Vitest 3.0 は落ちたテストをプラグインに渡さないので、確かめずに飛ばします。
 
 ## 開発に加わる

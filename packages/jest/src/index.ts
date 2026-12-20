@@ -10,12 +10,14 @@ import {
   reportPlan,
 } from "@burstci/core";
 import { z } from "zod";
+import { loadedJestRuntime, wrappedRuntime } from "./runtime-settings";
 import {
   type JestConfig,
   jestConfigSchema,
   jestEnvironment,
   jestStateSchema,
 } from "./shared-state";
+import { wrappedTransforms } from "./transforms";
 
 type ConfigInput = JestConfig | (() => JestConfig | Promise<JestConfig>);
 
@@ -37,12 +39,12 @@ const resolveUserConfig = async ({ config }: { config: ConfigInput }) => {
   return { userConfig: jestConfigSchema.parse(resolved) };
 };
 
+const finalConfigs = new Map<string, JestConfig>();
+
 const savedConfig = () => {
-  const { value } = parseJson({
-    text: jestEnvironment.read().values.BURSTCI_JEST_STATE,
-    schema: jestStateSchema,
-  });
-  return { config: value?.config };
+  const text = jestEnvironment.read().values.BURSTCI_JEST_STATE;
+  const { value } = parseJson({ text, schema: jestStateSchema });
+  return { config: finalConfigs.get(text) ?? value?.config };
 };
 
 const optionsSchema = z.object({ mode: modeOptionSchema }).prefault({});
@@ -56,30 +58,36 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
     const root = path.resolve(directory, userConfig.rootDir ?? ".");
     const { mode: modeOption } = optionsSchema.parse(options);
     const { plan } = createPlan({ cwd: root, projectRoot: root, modeOption });
-    reportPlan({ plan });
-    const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
-    const projectSettings = ({ project }: { project: JestConfig }) => ({
-      ...(plan.runAll
-        ? {}
-        : {
-            testPathIgnorePatterns: [
-              ...(project.testPathIgnorePatterns ?? ["/node_modules/"]),
-              ...plan.skippedTests.map(
-                (testFile) => `^${escapeRegExp({ text: path.join(plan.root, testFile) }).escaped}$`,
-              ),
-            ],
-          }),
-      ...(recording
-        ? {
-            testEnvironment: path.join(__dirname, "environment.js"),
-            testEnvironmentOptions: {
-              ...project.testEnvironmentOptions,
-              burstciBaseEnvironment:
-                project.testEnvironment ?? userConfig.testEnvironment ?? "node",
-            },
-          }
-        : {}),
-    });
+    reportPlan({ plan, testTool: "jest" });
+    const recording = plan.shouldRecord
+      ? { ...recordingEnvironment(), ...loadedJestRuntime() }
+      : undefined;
+    const projectSettings = ({ project }: { project: JestConfig }) => {
+      const rootDir = path.resolve(directory, project.rootDir ?? userConfig.rootDir ?? ".");
+      return {
+        ...(plan.runAll
+          ? {}
+          : {
+              testPathIgnorePatterns: [
+                ...(project.testPathIgnorePatterns ?? ["/node_modules/"]),
+                ...plan.skippedTests.map(
+                  (testFile) =>
+                    `^${escapeRegExp({ text: path.join(plan.root, testFile) }).escaped}$`,
+                ),
+              ],
+            }),
+        ...(recording
+          ? {
+              ...wrappedRuntime({ project, rootDir, jestRuntime: recording.jestRuntime }),
+              ...wrappedTransforms({
+                transform: project.transform,
+                rootDir,
+                recordingDirectory: recording.recordingDirectory,
+              }),
+            }
+          : {}),
+      };
+    };
     const projects = userConfig.projects?.map((project) => {
       const parsed = jestConfigSchema.safeParse(project);
       return parsed.success
@@ -110,17 +118,15 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
           BURSTCI_RECORDER_PATH: recorderPath,
         },
       });
-    jestEnvironment.write({
-      values: {
-        BURSTCI_JEST_STATE: JSON.stringify({
-          root: plan.root,
-          project: plan.project,
-          shouldRecord: plan.shouldRecord,
-          recordingDirectory: recording?.recordingDirectory ?? "",
-          config: finalConfig,
-        }),
-      },
+    const state = JSON.stringify({
+      root: plan.root,
+      project: plan.project,
+      shouldRecord: plan.shouldRecord,
+      recordingDirectory: recording?.recordingDirectory ?? "",
+      config: finalConfig,
     });
+    finalConfigs.set(state, finalConfig);
+    jestEnvironment.write({ values: { BURSTCI_JEST_STATE: state } });
     return finalConfig;
   };
 };

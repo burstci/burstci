@@ -1,6 +1,6 @@
 import type { FunctionChange } from "../functions/changed-functions";
 import { type RecordData, type TestDependencies, UNRECORDED_SUBPROCESS } from "../record";
-import type { Reason } from "./reason-kinds";
+import { type Reason, reasonText } from "./reason-kinds";
 import { listingChange, packageNameOf, type TreeView } from "./rules";
 
 export type SelectionContext = {
@@ -45,6 +45,13 @@ const generatedFileChange = ({
   if (visited.has(filePath)) return {};
   const nextVisited = new Set([...visited, filePath]);
   const sources = context.record.generatedFiles[filePath];
+  if (sources.commands.includes(UNRECORDED_SUBPROCESS)) return { cause: "subprocess" };
+  const { reason: listing } = listingChange({
+    dependencies: sources,
+    recorded: context.recorded,
+    current: context.current,
+  });
+  if (listing !== undefined) return { cause: reasonText({ reason: listing }).text };
   const changedSource = sources.readFiles.find((source) => context.changedFiles.has(source));
   if (changedSource !== undefined) return { cause: changedSource };
   const nestedCause = sources.readFiles
@@ -99,16 +106,16 @@ const readFileReason = ({
   dependencies: TestDependencies;
   filePath: string;
 }): { reason?: Reason } => {
-  if (context.recorded.tree.has(filePath) || context.current.tree.has(filePath))
-    return context.changedFiles.has(filePath)
-      ? changedFileReason({ context, testFile, dependencies, filePath })
-      : {};
+  const tracked = context.recorded.tree.has(filePath) || context.current.tree.has(filePath);
+  if (tracked && context.changedFiles.has(filePath))
+    return changedFileReason({ context, testFile, dependencies, filePath });
   if (Object.hasOwn(context.record.generatedFiles, filePath)) {
     const { cause } = generatedFileChange({ context, filePath, visited: new Set() });
     return cause === undefined
       ? {}
       : { reason: { kind: "generated", subject: `${filePath} <- ${cause}` } };
   }
+  if (tracked) return {};
   const { directory } = ownerPackage({ context, filePath });
   return context.changedDirectories.has(directory) && !filePath.startsWith("node_modules")
     ? { reason: { kind: "owner", subject: `${directory} via ${filePath}` } }

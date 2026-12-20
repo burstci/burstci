@@ -1,0 +1,82 @@
+import { constructible } from "@burstci/core";
+import { z } from "zod";
+import { activate, deactivate } from "./file-hooks";
+import { closeOpenRuntime, trackOpenRuntime } from "./open-runtime";
+import { writeRecording } from "./recording-file";
+import { jestRecordingEnvironment } from "./shared-state";
+
+type RuntimeConstructor = new (...args: Array<object | string>) => object;
+type Runtime = { teardown: () => void };
+
+const configSchema = z.looseObject({
+  testEnvironmentOptions: z.looseObject({ burstciRuntime: z.string() }),
+});
+const runtimeConstructorSchema = z.custom<RuntimeConstructor>(
+  (value) => typeof value === "function",
+);
+const runtimeSchema = z.custom<Runtime>(
+  (value) =>
+    typeof value === "object" &&
+    value !== null &&
+    typeof Reflect.get(value, "teardown") === "function",
+);
+
+const loadRuntime = ({ file }: { file: string }) => {
+  const loaded: object = require(file);
+  return {
+    OriginalRuntime: runtimeConstructorSchema.parse(
+      Reflect.get(loaded, "__esModule") ? Reflect.get(loaded, "default") : loaded,
+    ),
+  };
+};
+
+const environmentVariablesFor = ({ testPath }: { testPath: string }) => {
+  const { values } = jestRecordingEnvironment.read();
+  return {
+    NODE_OPTIONS: `${values.NODE_OPTIONS} --import=${values.BURSTCI_RECORDER_PATH}`.trim(),
+    BURSTCI_CURRENT_TESTS: testPath,
+  };
+};
+
+const restoreVariables = ({ saved }: { saved: Map<string, string | undefined> }) => {
+  saved.forEach((value, key) => {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  });
+};
+
+const createRuntime = ({ args }: { args: Array<object | string> }) => {
+  const { testEnvironmentOptions } = configSchema.parse(args[0]);
+  const testPath = z.string().parse(args[6]);
+  const { OriginalRuntime } = loadRuntime({ file: testEnvironmentOptions.burstciRuntime });
+  const dependencies = new Set<string>();
+  const recorder = {
+    record: ({ entry }: { entry: string }) => {
+      dependencies.add(entry);
+    },
+  };
+  const savedVariables = new Map<string, string | undefined>();
+  trackOpenRuntime({
+    close: () => {
+      deactivate({ recorder });
+      restoreVariables({ saved: savedVariables });
+    },
+  });
+  activate({ recorder });
+  Object.entries(environmentVariablesFor({ testPath })).forEach(([key, value]) => {
+    savedVariables.set(key, process.env[key]);
+    process.env[key] = value;
+  });
+  const runtime = runtimeSchema.parse(Reflect.construct(OriginalRuntime, args));
+  const { teardown } = runtime;
+  return Object.defineProperty(runtime, "teardown", {
+    configurable: true,
+    value: () => {
+      closeOpenRuntime();
+      writeRecording({ testPath, dependencies });
+      Reflect.apply(teardown, runtime, []);
+    },
+  });
+};
+
+export = constructible({ create: createRuntime });

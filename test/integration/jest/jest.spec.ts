@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "vitest";
+import { writtenSelectionReports } from "../../helpers/selection-report";
 import {
   burstciLine,
   createWorkspace,
@@ -74,8 +75,6 @@ describe.each(JEST_VERSIONS)("jest $version", ({ version, node }) => {
         "src/a.js": `const vm = require('vm')
 exports.a = () => new vm.Script('1', 'inline.js').runInThisContext() * new vm.Script('1').runInThisContext()
 `,
-        "empty-environment.js": "module.exports = {}\n",
-        "plain-environment.js": "module.exports = class {}\n",
         "src/b.js": `const fs = require('fs'); const path = require('path')
 exports.b = () => fs.readFileSync(path.join(__dirname, 'data.json'), 'utf8').length
 `,
@@ -112,6 +111,9 @@ test('async', async () => {
 
   test("no change runs nothing", () => {
     expect(run({ mode: "select" }).tests).toEqual([]);
+    expect(writtenSelectionReports({ workspace }).reports).toContainEqual(
+      expect.objectContaining({ testTool: "jest", mode: "select" }),
+    );
   });
 
   test.each<{
@@ -165,20 +167,5 @@ test('async', async () => {
       environment: { NODE_OPTIONS: "--no-warnings" },
     });
     expect(output).toContain("recorded dependencies of 4 test files");
-  });
-
-  test.each([
-    {
-      title: "a test environment without a constructor",
-      options: '{ testEnvironment: "./empty-environment.js" }',
-      message: "cannot load test environment ./empty-environment.js",
-    },
-    {
-      title: "a test environment without setup",
-      options: '{ testEnvironment: "./plain-environment.js" }',
-      message: "the base test environment has no setup or teardown",
-    },
-  ])("$title", ({ options, message }) => {
-    expect(configured({ options }).output).toContain(message);
   });
 });

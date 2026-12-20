@@ -35,7 +35,7 @@ const stateFromPlan = ({
   modeOption: ModeOption;
 }) => {
   const { plan } = createPlan({ cwd: configDirectory, projectRoot: configDirectory, modeOption });
-  reportPlan({ plan, write: (text) => process.stderr.write(`${text}\n`) });
+  reportPlan({ plan, testTool: "playwright", write: (text) => process.stderr.write(`${text}\n`) });
   const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
   const state = playwrightStateSchema.parse({
     ...plan,

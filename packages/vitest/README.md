@@ -27,6 +27,7 @@ export default defineConfig({
 `mode` is required; see [Mode](../../README.md#mode) for what each value does.
 Keep running `vitest run` as before.
 With `test.projects`, the plugin in the root config also covers the inline projects.
+Projects that are only config files are recorded and narrowed through a reporter the plugin adds next to Vitest's own, so passing `--reporter` on the CLI with such projects saves no record and runs every test in those projects; set `reporters` in the config instead.
 On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `XXX`. The variable name is up to you; burstci does not read it.
 
 ## Switching the mode from scripts
@@ -55,3 +56,8 @@ If another tool such as `bun test` runs the tests and records them, and Vitest o
 ## Known limitations
 
 - The `vmThreads` and `vmForks` pools cannot be recorded (every test runs instead).
+- Test files in browser mode cannot be recorded, so they run every time. burstci counts them after recording.
+
+## Selection report
+
+Each run writes why each test file ran or was skipped to `.burstci/last-selection.json`; see [Selection report](../../README.md#selection-report).

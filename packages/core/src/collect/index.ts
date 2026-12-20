@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { type Failure, failureSchema } from "../failure";
+import type { Failure } from "../failure";
 import { parseJson } from "../parse-json";
 import {
   DEPENDENCY_FIELDS,
@@ -8,16 +8,15 @@ import {
   type TestDependencies,
   testDependenciesSchema,
 } from "../record";
-import { FAILURE_FILE_EXTENSION } from "../recorder/writer";
+import { readFailures } from "./failures";
 import {
   createDependencyNormalizer,
   type NormalizedDependency,
   realPathOrSelf,
 } from "./normalize-dependency";
+import { GLOBAL_TARGET, targetKey, transformedFile } from "./targets";
 
 type Attribution = { target: string; dependency: NormalizedDependency };
-
-const GLOBAL_TARGET = "";
 
 const readLines = ({ filePath }: { filePath: string }) =>
   fs
@@ -27,27 +26,6 @@ const readLines = ({ filePath }: { filePath: string }) =>
       const { value } = parseJson({ text, schema: recordingLineSchema });
       return value ? [value] : [];
     });
-
-const readFailures = ({
-  directory,
-  fileNames,
-}: {
-  directory: string;
-  fileNames: string[];
-}): { failures: Failure[] } => {
-  const failures = fileNames
-    .filter((fileName) => fileName.endsWith(FAILURE_FILE_EXTENSION))
-    .flatMap((fileName) =>
-      fs
-        .readFileSync(path.join(directory, fileName), "utf8")
-        .split("\n")
-        .flatMap((text) => {
-          const { value } = parseJson({ text, schema: failureSchema });
-          return value ? [value] : [];
-        }),
-    );
-  return { failures: [...new Map(failures.map((failure) => [failure.label, failure])).values()] };
-};
 
 const isRecordedDependency = (
   dependency: NormalizedDependency,
@@ -115,13 +93,7 @@ const collectProcess = ({
   const lastLineOfTarget = new Map(
     lines.flatMap(({ lineIndex, targets }) =>
       (targets.length === 0 ? [GLOBAL_TARGET] : targets).map(
-        (target) =>
-          [
-            target === GLOBAL_TARGET
-              ? GLOBAL_TARGET
-              : path.relative(root, realPathOrSelf({ filePath: target }).realPath),
-            lineIndex,
-          ] as const,
+        (target) => [targetKey({ target, root }).key, lineIndex] as const,
       ),
     ),
   );
@@ -187,8 +159,22 @@ export const collectRecording = ({
     .map((fileName) =>
       collectProcess({ filePath: path.join(directory, fileName), root: realRoot, normalize }),
     );
-  const targets = byTarget({ attributions: processes.flatMap(({ attributions }) => attributions) });
-  const generated = byTarget({ attributions: processes.flatMap(({ generated }) => generated) });
+  const attributions = processes.flatMap((collected) => collected.attributions);
+  const transformAttributions = attributions.flatMap(({ target, dependency }) => {
+    const { filePath } = transformedFile({ target });
+    return filePath === undefined ? [] : [{ target: filePath, dependency }];
+  });
+  const targets = byTarget({
+    attributions: attributions.filter(
+      ({ target }) => transformedFile({ target }).filePath === undefined,
+    ),
+  });
+  const generated = byTarget({
+    attributions: [
+      ...processes.flatMap((collected) => collected.generated),
+      ...transformAttributions,
+    ],
+  });
   return {
     tests: Object.fromEntries([...targets].filter(([target]) => target !== GLOBAL_TARGET)),
     global: targets.get(GLOBAL_TARGET) ?? testDependenciesSchema.parse({}),

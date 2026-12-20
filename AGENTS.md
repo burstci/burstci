@@ -79,7 +79,7 @@
 - Do not mutate inputs; `let` reassignment, `push`, and `Object.assign` are not used.
 - No `class` or `this` (exception: subclasses of `Error`), and functions are `const` arrow functions.
 - Hooks that patch Node or test tool internals may use `function` and `this` to keep the caller's receiver.
-- Objects that a test tool constructs with `new` (test environments, reporters) are built with `constructible`.
+- Objects that a test tool constructs with `new` (runtimes, reporters) are built with `constructible`.
 - Recorder and reporter modules may keep event state in a `Map`, a `Set`, or one state object.
 - Prefer `map`, `filter`, and `reduce`, and group with `Map.groupBy`.
 - The packages support Node 22.12 and later (for `require(esm)`), so use only ES2024 and Node 22.12 APIs.

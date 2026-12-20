@@ -44,3 +44,7 @@ When burstci runs only some of the tests, the threshold applies only to the file
 The other files are loaded from a path under `.burstci/node_modules/`, which bun leaves out of the coverage report.
 The files that did not change are compared with the record instead: burstci counts the functions that the tests run now and the skipped tests called in the record. When a deleted or edited test leaves a function uncalled and the file falls below the functions threshold, the run fails and lists the lines. Lines are measured by bun for changed files only. When only some tests run (file filters, `-t`, `--shard`, `--only`), this comparison is skipped and a note is printed.
 When every test runs (the `all` mode, or when the dependencies cannot be traced), coverage covers the whole project.
+
+## Selection report
+
+Each run writes why each test file ran or was skipped to `.burstci/last-selection.json`; see [Selection report](../../README.md#selection-report).

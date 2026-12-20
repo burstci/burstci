@@ -9,6 +9,8 @@ export {
   guarded,
   guardedAsync,
   type ReportFailure,
+  withCleanup,
+  withCleanupAsync,
 } from "./failure";
 export {
   CALL_PROBE_NAME,
@@ -30,6 +32,7 @@ export {
   type RecordData,
   recordSchema,
   type TestDependencies,
+  TRANSFORM_TARGET_PREFIX,
   UNRECORDED_SUBPROCESS,
 } from "./record";
 export { type PathValue, pathValueSchema, recordingEntry } from "./recorder/entry-path";
