@@ -1,6 +1,7 @@
 import path from "node:path";
 import { constructible, finishRecording, guarded, recordedMessage } from "@burstci/core";
 import { z } from "zod";
+import { closeOpenRuntime } from "./open-runtime";
 import { jestEnvironment, jestStateSchema } from "./shared-state";
 
 const testResultSchema = z.object({
@@ -16,7 +17,7 @@ const saveRecord = ({ results }: { results: object }) => {
   const state = jestStateSchema.parse(JSON.parse(jestEnvironment.read().values.BURSTCI_JEST_STATE));
   const { testResults } = aggregatedResultSchema.parse(results);
   const relative = (filePath: string) => path.relative(state.root, filePath);
-  const { filePath, testCount } = finishRecording({
+  const { filePath, testCount, unrecordedCount } = finishRecording({
     root: state.root,
     project: state.project,
     recordingDirectory: state.recordingDirectory,
@@ -32,12 +33,14 @@ const saveRecord = ({ results }: { results: object }) => {
   });
   process.stdout.write(
     testCount === 0 && testResults.length > 0
-      ? "burstci: no test file was recorded, so every test keeps running (a custom Jest runner that skips the test environment cannot be recorded)\n"
-      : recordedMessage({ root: state.root, filePath, testCount }).message,
+      ? "burstci: no test file was recorded, so every test keeps running (a custom Jest runner that does not use the Jest runtime cannot be recorded)\n"
+      : recordedMessage({ root: state.root, filePath, testCount, unrecordedCount }).message,
   );
 };
 
-const onRunComplete = (_contexts: Set<object>, results: object) =>
+const onRunComplete = (_contexts: Set<object>, results: object) => {
+  closeOpenRuntime();
   guarded({ label: "saving the record", run: () => saveRecord({ results }), fallback: undefined });
+};
 
 export = constructible({ create: () => ({ onRunComplete }) });

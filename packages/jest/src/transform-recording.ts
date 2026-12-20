@@ -24,17 +24,17 @@ const writeCurrentTests = () => {
 const startRecording = ({ filename }: { filename: string }) => {
   const target = `${TRANSFORM_TARGET_PREFIX}${filename}`;
   const dependencies = new Set<string>();
-  const environment = {
+  const recorder = {
     record: ({ entry }: { entry: string }) => {
       dependencies.add(entry);
     },
   };
   activeTargets.add(target);
   writeCurrentTests();
-  activate({ environment });
+  activate({ recorder });
   return {
     finish: () => {
-      deactivate({ environment });
+      deactivate({ recorder });
       activeTargets.delete(target);
       writeCurrentTests();
       writeRecording({ testPath: target, dependencies });

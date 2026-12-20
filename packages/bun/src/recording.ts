@@ -135,7 +135,7 @@ export const createBunRecording = ({
       fs.copyFileSync(path.join(directory, fileName), path.join(copied, fileName));
     });
     const failedTests = [...failedTestFiles()].map((file) => path.relative(plan.root, file));
-    const { filePath, testCount, missCheck, totals } = saveRecording({
+    const { filePath, testCount, unrecordedCount, missCheck, totals } = saveRecording({
       root: plan.root,
       project: plan.project,
       recordingDirectory: copied,
@@ -145,7 +145,9 @@ export const createBunRecording = ({
     });
     if (!separately) {
       reportMissCheck({ missCheck, totals });
-      process.stdout.write(recordedMessage({ root: plan.root, filePath, testCount }).message);
+      process.stdout.write(
+        recordedMessage({ root: plan.root, filePath, testCount, unrecordedCount }).message,
+      );
       return;
     }
     const missedHere = missCheck.checked
