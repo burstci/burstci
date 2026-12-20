@@ -10,6 +10,7 @@ export const playwrightEnvironment = defineEnvironment({
     BURSTCI_RECORDING_DIRECTORY: optionalText,
     BURSTCI_CURRENT_TESTS: optionalText,
     BURSTCI_REPOSITORY_ROOT: optionalText,
+    BURSTCI_RECORDER_HOOK: optionalText,
     NODE_OPTIONS: z.string().default(""),
     CI: optionalText,
   },

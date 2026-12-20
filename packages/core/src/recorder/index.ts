@@ -1,7 +1,7 @@
 import module from "node:module";
 import { fileURLToPath } from "node:url";
 import { coreEnvironment } from "../environment";
-import { guarded } from "../failure";
+import { guarded, guardedAsync } from "../failure";
 import { CALL_PROBE_NAME } from "../functions/function-map";
 import { hideCallProbes } from "../functions/hidden-probes";
 import { installChildProcessHooks } from "./child-process-hooks";
@@ -57,10 +57,18 @@ const install = ({ directory }: { directory: string }) => {
   module.syncBuiltinESMExports();
 };
 
-const directory = coreEnvironment.read().values.BURSTCI_RECORDING_DIRECTORY;
-if (directory && !activeRecorder().recorder)
+const { BURSTCI_RECORDING_DIRECTORY: directory, BURSTCI_RECORDER_HOOK: hook } =
+  coreEnvironment.read().values;
+if (directory && !activeRecorder().recorder) {
+  if (hook)
+    await guardedAsync({
+      label: "loading the recorder hook",
+      run: () => import(hook),
+      fallback: undefined,
+    });
   guarded({
     label: "installing the recorder",
     run: () => install({ directory }),
     fallback: undefined,
   });
+}
