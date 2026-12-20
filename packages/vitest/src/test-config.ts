@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Plan } from "@burstci/core";
 import type { Vitest } from "vitest/node";
+import { z } from "zod";
 import { includesBurstci } from "./inline-projects";
 
 const GLOB_SPECIAL_CHARACTERS = /[()[\]{}*?!+@]/g;
@@ -60,4 +61,17 @@ export const excludeSkippedTests = ({ plan, vitest }: { plan?: Plan; vitest: Vit
       });
       Reflect.set(project.config, "exclude", [...project.config.exclude, ...patterns]);
     });
+};
+
+const excludeObjectSchema = z.object({
+  test: z.object({
+    exclude: z
+      .looseObject({})
+      .transform((exclude) => Object.values(exclude).filter((value) => typeof value === "string")),
+  }),
+});
+
+export const normalizeExclude = ({ config }: { config: object }) => {
+  const parsed = excludeObjectSchema.safeParse(config);
+  if (parsed.success) Reflect.set(Reflect.get(config, "test"), "exclude", parsed.data.test.exclude);
 };

@@ -19,7 +19,7 @@ import type { Vitest } from "vitest/node";
 import { z } from "zod";
 import { inlineProjectsWithoutBurstci } from "./inline-projects";
 import { reporterOnCommandLine, reportersWithInit } from "./reporters";
-import { excludeSkippedTests, testConfig } from "./test-config";
+import { excludeSkippedTests, normalizeExclude, testConfig } from "./test-config";
 import { checkVersion } from "./version-check";
 
 const workerHookPath = fileURLToPath(new URL("./worker-hook.js", import.meta.url));
@@ -123,7 +123,10 @@ const setUp = async ({
 const userConfigSchema = z.object({
   root: z.string().optional(),
   test: z
-    .object({ exclude: z.array(z.string()).optional(), dir: z.string().optional() })
+    .object({
+      exclude: z.array(z.string()).optional().catch(undefined),
+      dir: z.string().optional(),
+    })
     .default({}),
 });
 
@@ -151,6 +154,7 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
     inlineProjectsWithoutBurstci({ config }).projects.forEach(({ project, plugins }) => {
       Reflect.set(project, "plugins", [...plugins, burstci(options)]);
     });
+    normalizeExclude({ config });
     const userConfig = userConfigSchema.parse(config);
     const root = path.resolve(userConfig.root ?? process.cwd());
     const isRootConfig = state.setup === undefined;
