@@ -12,18 +12,13 @@ export const foundJestCore = (): { coreFile: string | undefined } => ({
   coreFile: Object.keys(require.cache).find((file) => file.includes(JEST_CORE_BUILD)),
 });
 
-export const loadedJestCore = (): { coreFile: string } => ({
-  coreFile: z.string().parse(foundJestCore().coreFile),
-});
-
 export const checkVersion = (): { supported: boolean } => {
+  const { coreFile } = foundJestCore();
+  if (coreFile === undefined) return { supported: true };
   const major = guarded({
     label: "reading the version of the running Jest",
     run: () =>
-      Number.parseInt(
-        packageSchema.parse(createRequire(loadedJestCore().coreFile)("../package.json")).version,
-        10,
-      ),
+      Number.parseInt(packageSchema.parse(createRequire(coreFile)("../package.json")).version, 10),
     fallback: OLDEST_SUPPORTED_MAJOR,
   });
   const supported = major >= OLDEST_SUPPORTED_MAJOR;

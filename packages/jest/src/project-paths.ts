@@ -4,7 +4,7 @@ import path from "node:path";
 import { guardedAsync } from "@burstci/core";
 import { z } from "zod";
 import { type JestConfig, jestConfigSchema } from "./shared-state";
-import { loadedJestCore } from "./version-check";
+import { foundJestCore } from "./version-check";
 
 type ProjectEntry = string | JestConfig;
 type LoadedProject = { entry: ProjectEntry; configPath: string | null };
@@ -29,8 +29,8 @@ const loadingProjects = new Set<string>();
 
 export const isLoadingProjects = () => loadingProjects.has(LOADING);
 
-const loadJestConfigModule = () => {
-  const requireFromCore = createRequire(loadedJestCore().coreFile);
+const loadJestConfigModule = ({ coreFile }: { coreFile: string }) => {
+  const requireFromCore = createRequire(coreFile);
   return {
     jestConfig: jestConfigModuleSchema.parse(requireFromCore("jest-config")),
     requireFromJestConfig: createRequire(requireFromCore.resolve("jest-config")),
@@ -49,11 +49,13 @@ const isReadableProject = ({ file, extensions }: { file: string; extensions: str
 const expandProjects = async ({
   projects,
   rootDir,
+  coreFile,
 }: {
   projects: ProjectEntry[];
   rootDir: string;
+  coreFile: string;
 }): Promise<{ projects: ProjectEntry[] }> => {
-  const { jestConfig, requireFromJestConfig } = loadJestConfigModule();
+  const { jestConfig, requireFromJestConfig } = loadJestConfigModule({ coreFile });
   const { readInitialOptions } = jestConfig;
   if (readInitialOptions === undefined) return { projects };
   const { sync } = globModuleSchema.parse(requireFromJestConfig("glob"));
@@ -88,11 +90,13 @@ export const readProjectPaths = async ({
 }: {
   projects: ProjectEntry[] | undefined;
   rootDir: string;
-}): Promise<{ projects: ProjectEntry[] | undefined }> =>
-  projects?.some((entry) => typeof entry === "string")
+}): Promise<{ projects: ProjectEntry[] | undefined }> => {
+  const { coreFile } = foundJestCore();
+  return coreFile !== undefined && projects?.some((entry) => typeof entry === "string")
     ? guardedAsync({
         label: "reading the Jest projects written as paths",
-        run: () => expandProjects({ projects, rootDir }),
+        run: () => expandProjects({ projects, rootDir, coreFile }),
         fallback: { projects },
       })
     : { projects };
+};
