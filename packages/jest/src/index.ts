@@ -121,7 +121,7 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
           BURSTCI_RECORDER_PATH: recorderPath,
         },
       });
-    writeJestState({
+    const { file } = writeJestState({
       state: {
         root: plan.root,
         project: plan.project,
@@ -130,7 +130,7 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
         config: finalConfig,
       },
     });
-    finalConfigs.set(jestEnvironment.read().values.BURSTCI_JEST_STATE_FILE, finalConfig);
+    finalConfigs.set(file, finalConfig);
     return finalConfig;
   };
 };

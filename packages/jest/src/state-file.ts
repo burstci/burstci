@@ -14,7 +14,7 @@ export const readJestState = (): { state: JestState | undefined } => {
   return { state: parseJson({ text, schema: jestStateSchema }).value };
 };
 
-export const writeJestState = ({ state }: { state: JestState }) =>
+export const writeJestState = ({ state }: { state: JestState }): { file: string } =>
   guarded({
     label: "saving the burstci state of this Jest run",
     run: () => {
@@ -25,6 +25,7 @@ export const writeJestState = ({ state }: { state: JestState }) =>
         removeDirectory({ directory, label: "removing the burstci state of this Jest run" }),
       );
       jestEnvironment.write({ values: { BURSTCI_JEST_STATE_FILE: file } });
+      return { file };
     },
-    fallback: undefined,
+    fallback: { file: "" },
   });
