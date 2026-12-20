@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@burstci/core": "workspace:*",
-    "oxc-parser": "0.161.0",
     "zod": "4.6.7"
   },
   "engines": {

@@ -1,5 +1,4 @@
-import { attempt } from "@burstci/core";
-import { parseSync } from "oxc-parser";
+import { attempt, parseSync } from "@burstci/core";
 
 type Edit = { start: number; end: number; text: string };
 type Specifier = { start: number; end: number; value: string; required: boolean };

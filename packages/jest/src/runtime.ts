@@ -1,6 +1,7 @@
 import { constructible } from "@burstci/core";
 import { z } from "zod";
 import { activate, deactivate } from "./file-hooks";
+import { closeOpenRuntime, trackOpenRuntime } from "./open-runtime";
 import { writeRecording } from "./recording-file";
 import { jestRecordingEnvironment } from "./shared-state";
 
@@ -9,6 +10,13 @@ type Runtime = { teardown: () => void };
 
 const configSchema = z.looseObject({
   testEnvironmentOptions: z.looseObject({ burstciRuntime: z.string() }),
+});
+const environmentSchema = z.looseObject({
+  global: z.looseObject({
+    process: z.looseObject({
+      env: z.custom<NodeJS.ProcessEnv>((value) => typeof value === "object" && value !== null),
+    }),
+  }),
 });
 const runtimeConstructorSchema = z.custom<RuntimeConstructor>(
   (value) => typeof value === "function",
@@ -55,18 +63,25 @@ const createRuntime = ({ args }: { args: Array<object | string> }) => {
     },
   };
   const savedVariables = new Map<string, string | undefined>();
+  trackOpenRuntime({
+    close: () => {
+      deactivate({ recorder });
+      restoreVariables({ saved: savedVariables });
+    },
+  });
   activate({ recorder });
+  const sandboxVariables = environmentSchema.parse(args[1]).global.process.env;
   Object.entries(environmentVariablesFor({ testPath })).forEach(([key, value]) => {
     savedVariables.set(key, process.env[key]);
     process.env[key] = value;
+    sandboxVariables[key] = value;
   });
   const runtime = runtimeSchema.parse(Reflect.construct(OriginalRuntime, args));
   const { teardown } = runtime;
   return Object.defineProperty(runtime, "teardown", {
     configurable: true,
     value: () => {
-      deactivate({ recorder });
-      restoreVariables({ saved: savedVariables });
+      closeOpenRuntime();
       writeRecording({ testPath, dependencies });
       Reflect.apply(teardown, runtime, []);
     },

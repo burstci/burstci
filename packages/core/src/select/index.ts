@@ -6,7 +6,9 @@ import { directoryEntries } from "../git";
 import type { RecordData } from "../record";
 import { type Snapshot, TSCONFIG_PATTERN } from "../snapshot";
 import { ancestorDirectories, packageDirectoriesOf } from "./directories";
+import { changedLocalDependencies } from "./local-dependencies";
 import { reasonToRun, type SelectionContext } from "./per-test";
+import type { Reason } from "./reason-kinds";
 import {
   CI_CONFIG_PATTERN,
   packageChanges,
@@ -16,9 +18,11 @@ import {
   tsconfigDirectories,
 } from "./rules";
 
+type Changes = { changedFiles: Set<string>; changedPackageNames: Set<string> };
+
 export type Selection =
-  | { runAll: true; reason: string; changedFiles: Set<string> }
-  | { runAll: false; tests: Map<string, string>; changedFiles: Set<string> };
+  | ({ runAll: true; reason: string } & Changes)
+  | ({ runAll: false; tests: Map<string, Reason> } & Changes);
 
 const mainProcessOnlyFiles = ({ record }: { record: RecordData }): { files: Set<string> } => {
   const readByTests = new Set(
@@ -122,13 +126,19 @@ export const selectTests = ({
       .map((filePath) => parentDirectory({ filePath }).directory),
     ...tsconfigDirectorySet,
   ]);
+  const packages = packageChanges({ changedFiles, record, snapshot });
+  const changes = { changedFiles, changedPackageNames: packages.changedPackageNames };
   const { reason } = runAllReason({
     changedFiles,
     mainProcessFiles: mainProcessOnlyFiles({ record }).files,
     configDirectories,
   });
-  if (reason !== undefined) return { selection: { runAll: true, reason, changedFiles } };
+  if (reason !== undefined) return { selection: { runAll: true, reason, ...changes } };
   const { directories: packageDirectories } = packageDirectoriesOf({ tree: recordedTree });
+  const { directories: changedDirectories } = ancestorDirectories({
+    files: changedFiles,
+    packageDirectories,
+  });
   const context: SelectionContext = {
     record,
     recorded: {
@@ -140,14 +150,14 @@ export const selectTests = ({
       directories: directoryEntries({ tree: currentTree }).directories,
     },
     changedFiles,
-    changedDirectories: ancestorDirectories({ files: changedFiles, packageDirectories })
-      .directories,
+    changedDirectories,
     configDirectories,
     tsconfigPrefixes: [...tsconfigDirectorySet]
       .filter((directory) => directory !== "")
       .map((directory) => `${directory}/`),
-    ...packageChanges({ changedFiles, record, snapshot }),
+    ...packages,
     packageDirectories,
+    ...changedLocalDependencies({ links: snapshot.localPackageLinks, changedDirectories }),
     ...functionChangesOf({ record, changedFiles, currentTree, root }),
     usePreviousFailures,
     coverWholeFiles,
@@ -163,8 +173,8 @@ export const selectTests = ({
         currentTree.has(filePath) &&
         !Object.hasOwn(record.tests, filePath),
     )
-    .map((filePath) => [filePath, "new"] as const);
+    .map((filePath) => [filePath, { kind: "new", subject: "" }] as const);
   return {
-    selection: { runAll: false, tests: new Map([...recordedTests, ...newTests]), changedFiles },
+    selection: { runAll: false, tests: new Map([...recordedTests, ...newTests]), ...changes },
   };
 };

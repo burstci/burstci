@@ -30,9 +30,14 @@ A function that returns your config also works: `require("@burstci/jest")(async 
 Keep running `jest` as before.
 With `projects`, the wrapper also covers the projects written inline.
 Files a custom `transform` reads while transforming a file (and files read by processes it starts) are recorded for every test that loads the transformed file, even when Jest reuses the transformed code from memory.
+While recording, Jest does not reuse transformed code cached by an earlier run, so these transforms run again.
 On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `XXX`. The variable name is up to you; burstci does not read it.
 
 ## Known limitations
 
 - Passing `--reporters` on the CLI removes the burstci reporter, so the record cannot be saved (selection still works).
 - A custom `runner` that does not use the Jest runtime (one that runs each test file in its own child process, for example) cannot be recorded, so every test keeps running and burstci says so.
+
+## Selection report
+
+Each run writes why each test file ran or was skipped to `.burstci/last-selection.json`; see [Selection report](../../README.md#selection-report).

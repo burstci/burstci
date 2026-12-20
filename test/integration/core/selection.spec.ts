@@ -50,6 +50,24 @@ describe.each(CORE_VERSIONS)("core selection on the $name Node", ({ name, node }
       reason: "owner:packages/lib via packages/lib/cache.txt",
     },
     {
+      title: "an ignored file follows the local packages its package depends on",
+      files: { "packages/builder/template.txt": "template2\n" },
+      tests: ["test/lib.test.mjs"],
+      reason: "owner:packages/builder via packages/lib/cache.txt",
+    },
+    {
+      title: "an ignored file follows a local package written as an alias",
+      files: { "packages/aliased/helper.txt": "helper2\n" },
+      tests: ["test/lib.test.mjs"],
+      reason: "owner:packages/aliased via packages/lib/cache.txt",
+    },
+    {
+      title: "an ignored file follows a local package written as a path",
+      files: { "packages/linked-folder/linked.txt": "linked2\n" },
+      tests: ["test/lib.test.mjs"],
+      reason: "owner:packages/linked-folder via packages/lib/cache.txt",
+    },
+    {
       title: "an extended tsconfig runs the tests reading its directory",
       files: { "configs/tsconfig.base.json": STRICT_TSCONFIG },
       tests: ["test/lib.test.mjs"],
@@ -107,6 +125,13 @@ describe.each(CORE_VERSIONS)("core selection on the $name Node", ({ name, node }
     expect(tests).toEqual(["test/other.test.mjs"]);
   });
 
+  test("a deleted package.json of a package with an ignored file", () => {
+    workspace.remove({ file: "packages/lib/package.json" });
+    const { tests } = select();
+    restore();
+    expect(tests).toEqual(["test/lib.test.mjs"]);
+  });
+
   test("a changed test runs itself", () => {
     const { output, tests } = changed({ appended: { "test/template.test.mjs": "// x\n" } });
     expect(tests).toEqual(["test/template.test.mjs"]);
@@ -121,8 +146,22 @@ describe.each(CORE_VERSIONS)("core selection on the $name Node", ({ name, node }
     expect(output).toContain("previous-failure");
   });
 
-  test("a test with a subprocess the tool could not record runs again", () => {
-    runner({ mode: "all", environment: { UNRECORDED_TEMPLATE: "1" } });
+  test.each<{ title: string; environment: Record<string, string> }>([
+    { title: "a program that is not Node", environment: { UNRECORDED_TEMPLATE: "1" } },
+    {
+      title: "a program found on PATH before node_modules/.bin",
+      environment: { UNRECORDED_COMMAND: "sh -c true" },
+    },
+    {
+      title: "a program inside a command substitution",
+      environment: { UNRECORDED_COMMAND: "true $(burstci-missing-program)" },
+    },
+    {
+      title: "an executable that cannot be read",
+      environment: { UNRECORDED_COMMAND: "./tools/unreadable-tool" },
+    },
+  ])("a test with a subprocess the tool could not record runs again: $title", ({ environment }) => {
+    runner({ mode: "all", environment });
     const { output, tests } = select();
     rerecord();
     expect(tests).toEqual(["test/template.test.mjs"]);

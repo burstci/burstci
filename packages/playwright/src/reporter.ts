@@ -9,7 +9,7 @@ import type {
   TestResult,
 } from "@playwright/test/reporter";
 import { type FinishedTest, finishPlaywrightRecording } from "./finish-playwright-recording";
-import { playwrightEnvironment, requiredState } from "./playwright-state";
+import { requiredSavedState } from "./state-file";
 
 const finishedTestOf = ({ test }: { test: TestCase }): { finished: FinishedTest } => ({
   finished: {
@@ -20,9 +20,7 @@ const finishedTestOf = ({ test }: { test: TestCase }): { finished: FinishedTest 
 });
 
 const createReporter = () => {
-  const { state } = requiredState({
-    text: playwrightEnvironment.read().values.BURSTCI_PLAYWRIGHT_PLAN,
-  });
+  const { state } = requiredSavedState();
   const collected: { tests: TestCase[]; dependents: Map<string, string[]>; errors: string[] } = {
     tests: [],
     dependents: new Map(),

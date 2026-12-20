@@ -10,11 +10,13 @@ export {
   guardedAsync,
   type ReportFailure,
   withCleanup,
+  withCleanupAsync,
 } from "./failure";
 export {
   CALL_PROBE_NAME,
   type FunctionMap,
   instrumentSource,
+  parseSync,
 } from "./functions/function-map";
 export { hideCallProbes, stripCallProbes } from "./functions/hidden-probes";
 export { headCommitSha, snapshotTree } from "./git";
@@ -47,5 +49,6 @@ export {
   saveRecording,
 } from "./recording/index";
 export { reportMissCheck } from "./recording/miss-check";
-export { reportPlan } from "./report";
+export { reportPlan } from "./report/index";
+export { selectionReportJsonSchema } from "./report/selection-report-schema";
 export { loadLatestRecord, storeDirectory } from "./store/index";

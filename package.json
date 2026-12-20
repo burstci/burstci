@@ -11,7 +11,8 @@
     "ci": "pnpm run \"/^(typecheck|biome:check:write|secrets:check)$/\"",
     "build": "pnpm -r run build",
     "typecheck": "pnpm run build && pnpm -r run typecheck && tsc -p test",
-    "coverage": "pnpm run build && vitest run --coverage"
+    "coverage": "pnpm run build && vitest run --coverage",
+    "schema:write": "pnpm run build && node packages/core/scripts/write-schema.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
