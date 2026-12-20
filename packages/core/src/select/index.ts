@@ -6,6 +6,7 @@ import { directoryEntries } from "../git";
 import type { RecordData } from "../record";
 import { type Snapshot, TSCONFIG_PATTERN } from "../snapshot";
 import { ancestorDirectories, packageDirectoriesOf } from "./directories";
+import { changedLocalDependencies } from "./local-dependencies";
 import { reasonToRun, type SelectionContext } from "./per-test";
 import type { Reason } from "./reason-kinds";
 import {
@@ -134,6 +135,10 @@ export const selectTests = ({
   });
   if (reason !== undefined) return { selection: { runAll: true, reason, ...changes } };
   const { directories: packageDirectories } = packageDirectoriesOf({ tree: recordedTree });
+  const { directories: changedDirectories } = ancestorDirectories({
+    files: changedFiles,
+    packageDirectories,
+  });
   const context: SelectionContext = {
     record,
     recorded: {
@@ -145,14 +150,14 @@ export const selectTests = ({
       directories: directoryEntries({ tree: currentTree }).directories,
     },
     changedFiles,
-    changedDirectories: ancestorDirectories({ files: changedFiles, packageDirectories })
-      .directories,
+    changedDirectories,
     configDirectories,
     tsconfigPrefixes: [...tsconfigDirectorySet]
       .filter((directory) => directory !== "")
       .map((directory) => `${directory}/`),
     ...packages,
     packageDirectories,
+    ...changedLocalDependencies({ links: snapshot.localPackageLinks, changedDirectories }),
     ...functionChangesOf({ record, changedFiles, currentTree, root }),
     usePreviousFailures,
     coverWholeFiles,
