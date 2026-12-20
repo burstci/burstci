@@ -26,6 +26,7 @@ export default defineConfig({
 
 `mode` は必須です。それぞれの値の意味は [モード](../../README.ja.md#モード) を見てください。
 `vitest run` はいつも通りのままです。
+`vitest.config.cjs` のような CommonJS の設定では `const burstci = require("@burstci/vitest")` で読み込めます。
 `test.projects` を使う時も、ルートの設定に入れたプラグインがその中に書いた project にも効きます。
 設定ファイルだけの project はプラグインが Vitest の reporter に足す reporter で記録とテストの絞り込みをするため、そうした project で CLI に `--reporter` を渡すと記録を残さず、その project のテストを全部流します。reporter は設定の `reporters` で指定してください。
 GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `XXX` に渡します。変数名は自由です (burstci は読みません)。
