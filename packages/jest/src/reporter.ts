@@ -1,6 +1,7 @@
 import path from "node:path";
 import { constructible, finishRecording, guarded, recordedMessage } from "@burstci/core";
 import { z } from "zod";
+import { closeOpenRuntime } from "./open-runtime";
 import { jestEnvironment, jestStateSchema } from "./shared-state";
 
 const testResultSchema = z.object({
@@ -37,7 +38,9 @@ const saveRecord = ({ results }: { results: object }) => {
   );
 };
 
-const onRunComplete = (_contexts: Set<object>, results: object) =>
+const onRunComplete = (_contexts: Set<object>, results: object) => {
+  closeOpenRuntime();
   guarded({ label: "saving the record", run: () => saveRecord({ results }), fallback: undefined });
+};
 
 export = constructible({ create: () => ({ onRunComplete }) });

@@ -35,6 +35,19 @@ import burstci from '@burstci/vitest'
 export default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { reporters: ['verbose'], projects: ['suite'] } })
 `;
 
+const BROKEN_PROJECTS = `import { defineConfig } from 'vitest/config'
+import burstci from '@burstci/vitest'
+export default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { projects: ['broken'] } })
+`;
+
+const ONE_PROJECT_WITH_PLUGIN = `import { defineConfig } from 'vitest/config'
+import burstci from '@burstci/vitest'
+export default defineConfig({ test: { projects: [
+  { plugins: [burstci({ mode: process.env.FIXTURE_MODE })], test: { name: 'tracked', include: ['test/a.test.ts'] } },
+  { test: { name: 'untracked', include: ['test/b.test.ts', 'test/c.test.ts'] } },
+] } })
+`;
+
 describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
   "vitest $version projects",
   ({ version, node }) => {
@@ -61,6 +74,13 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
           "suite/test/uses.test.ts":
             "import { test, expect } from 'vitest'\nimport { b } from '../../src/b'\ntest('uses', () => expect(b()).toBeGreaterThan(0))\n",
           "suite/test/plain.test.ts": "import { test } from 'vitest'\ntest('plain', () => {})\n",
+          "vitest.broken.config.ts": BROKEN_PROJECTS,
+          "vitest.one-plugin.config.ts": ONE_PROJECT_WITH_PLUGIN,
+          "vitest.unrecorded.config.ts": FILE_PROJECTS.replace(
+            "FIXTURE_MODE",
+            "FIXTURE_MODE, record: false",
+          ),
+          "broken/vitest.config.ts": "throw new Error('broken project config')\n",
         },
       });
       workspace.commit();
@@ -80,10 +100,21 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
       expect(output).toContain("recorded dependencies of 1 test files");
     });
 
-    test("projects that are only config files still record with a reporter on the command line", () => {
+    test("projects that are only config files skip the record with a reporter on the command line", () => {
       const { output } = run({ mode: "all", args: ["--config", "vitest.files.config.ts"] });
-      expect(output).toContain("saving the record without test results");
-      expect(output).toContain("recorded dependencies of 1 test files");
+      expect(output).toContain("did not save the record, because a --reporter option replaced");
+      expect(output).not.toContain("recorded dependencies");
+    });
+
+    test("a project config that fails to load saves no record and blames no reporter", () => {
+      const { output } = workspace.run({
+        command: "npx",
+        args: ["vitest", "run", "--config", "vitest.broken.config.ts"],
+        environment: { FIXTURE_MODE: "all" },
+      });
+      expect(output).toContain("broken project config");
+      expect(output).not.toContain("recorded dependencies");
+      expect(output).not.toContain("--reporter");
     });
 
     test("projects that are only config files run only the affected tests", () => {
@@ -108,7 +139,24 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
       const { output } = run({ mode: "select", args });
       restore();
       expect(output).toContain("plain.test.ts");
-      expect(output).toContain("projects loaded from their own config files ran every test");
+      expect(output).toContain(
+        "ran every test in projects loaded from their own config files, because a --reporter option replaced",
+      );
+    });
+
+    test("a reporter on the command line changes nothing when every test runs unrecorded", () => {
+      const { output } = run({ mode: "all", args: ["--config", "vitest.unrecorded.config.ts"] });
+      expect(output).toContain("Tests  1 passed");
+      expect(output).not.toContain("--reporter option replaced");
+    });
+
+    test("a project without the plugin keeps all its tests", () => {
+      const args = ["--config", "vitest.one-plugin.config.ts"];
+      run({ mode: "all", args });
+      workspace.append({ file: "src/a.ts", content: "// x\n" });
+      const { tests } = run({ mode: "select", args });
+      restore();
+      expect(tests).toEqual(["test/a.test.ts", ...READING_DATA]);
     });
 
     test("inline projects under a root plugin run only the affected tests", () => {
@@ -119,6 +167,7 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
       restore();
       expect(tests).toEqual(READING_DATA);
       expect(output).not.toContain("test/a.test.ts");
+      expect(output).not.toContain('The "flat" project applies the same plugin');
     });
 
     test("inline projects without isolation keep one signal handler per worker", () => {

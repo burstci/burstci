@@ -4,6 +4,7 @@ import { z } from "zod";
 import { snapshotTree } from "./git";
 import { parseJson } from "./parse-json";
 import type { RecordData } from "./record";
+import { localPackageLinks } from "./select/local-dependencies";
 
 const RESOLVE_FIELDS = ["exports", "imports", "type", "main", "module", "name", "browser"];
 export const TSCONFIG_PATTERN = /(^|\/)[jt]sconfig[^/]*\.json$/;
@@ -51,6 +52,9 @@ export const resolveFields = ({
 const contentsOf = ({ root, tree }: { root: string; tree: Map<string, string> }) => {
   const filePaths = [...tree.keys()].filter((filePath) => !filePath.includes("node_modules/"));
   const textOf = (filePath: string) => fs.readFileSync(path.join(root, filePath), "utf8");
+  const packageJsonTexts = filePaths
+    .filter((filePath) => filePath.endsWith("package.json"))
+    .map((filePath): [string, string] => [filePath, textOf(filePath)]);
   return {
     pnpmVersions: Object.fromEntries(
       filePaths
@@ -58,10 +62,9 @@ const contentsOf = ({ root, tree }: { root: string; tree: Map<string, string> })
         .map((filePath) => [filePath, pnpmVersions({ text: textOf(filePath) }).versions]),
     ),
     packageJsonResolveFields: Object.fromEntries(
-      filePaths
-        .filter((filePath) => filePath.endsWith("package.json"))
-        .map((filePath) => [filePath, resolveFields({ text: textOf(filePath) }).fields]),
+      packageJsonTexts.map(([filePath, text]) => [filePath, resolveFields({ text }).fields]),
     ),
+    localPackageLinks: localPackageLinks({ packageJsonTexts }).links,
     tsconfigTexts: Object.fromEntries(
       filePaths
         .filter((filePath) => TSCONFIG_PATTERN.test(filePath))
@@ -73,7 +76,7 @@ const contentsOf = ({ root, tree }: { root: string; tree: Map<string, string> })
 export type Snapshot = Pick<
   RecordData,
   "pnpmVersions" | "packageJsonResolveFields" | "tsconfigTexts"
-> & { tree: Map<string, string> };
+> & { tree: Map<string, string>; localPackageLinks: Record<string, string[]> };
 
 export const takeSnapshot = ({ root }: { root: string }): { snapshot: Snapshot } => {
   const { tree } = snapshotTree({ root });

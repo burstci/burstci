@@ -75,7 +75,9 @@ export const createCoverageScope = ({ plan, enabled }: { plan: Plan; enabled: bo
     "node_modules",
     "unchanged",
   );
-  const changedFiles = new Set(plan.changedFiles.map((file) => path.join(plan.root, file)));
+  const changedFiles = new Set(
+    plan.changedFiles.map(({ filePath }) => path.join(plan.root, filePath)),
+  );
   const transpilers = new Map<Loader, Bun.Transpiler>();
   const transpilerOf = ({ file }: { file: string }) => {
     const { loader } = loaderOf({ file });

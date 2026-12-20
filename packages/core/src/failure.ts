@@ -7,7 +7,15 @@ export type ReportFailure = (failure: Failure) => void;
 
 export type Attempt<Result> =
   | { kind: "succeeded"; value: Result }
-  | { kind: "failed"; message: string };
+  | { kind: "failed"; message: string; code: string };
+
+const errorCodeSchema = z.object({ code: z.string() });
+
+const failedAttempt = <Thrown>({ error }: { error: Thrown }) => ({
+  kind: "failed" as const,
+  message: String(error),
+  code: errorCodeSchema.safeParse(error).data?.code ?? "",
+});
 
 export const reportToStandardError: ReportFailure = ({ label, message }) => {
   process.stderr.write(`burstci: ${label} failed: ${message}\n`);
@@ -17,7 +25,7 @@ export const attempt = <Result>({ run }: { run: () => Result }): Attempt<Result>
   try {
     return { kind: "succeeded", value: run() };
   } catch (error) {
-    return { kind: "failed", message: String(error) };
+    return failedAttempt({ error });
   }
 };
 
@@ -35,6 +43,20 @@ export const withCleanup = <Result>({
   }
 };
 
+export const withCleanupAsync = async <Result>({
+  run,
+  cleanup,
+}: {
+  run: () => Promise<Result>;
+  cleanup: () => void;
+}): Promise<Result> => {
+  try {
+    return await run();
+  } finally {
+    cleanup();
+  }
+};
+
 export const attemptAsync = async <Result>({
   run,
 }: {
@@ -43,7 +65,7 @@ export const attemptAsync = async <Result>({
   try {
     return { kind: "succeeded", value: await run() };
   } catch (error) {
-    return { kind: "failed", message: String(error) };
+    return failedAttempt({ error });
   }
 };
 

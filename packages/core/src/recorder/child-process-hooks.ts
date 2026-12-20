@@ -1,10 +1,7 @@
 import childProcess from "node:child_process";
-import fs from "node:fs";
-import path from "node:path";
 import { z } from "zod";
-import { UNRECORDED_SUBPROCESS } from "../record";
-import { type PathValue, pathValueSchema, toPathString } from "./entry-path";
-import { isOpaqueCommand } from "./opaque-command";
+import { pathValueSchema, toPathString } from "./entry-path";
+import { type Launch, recordCommand } from "./record-command";
 import { type ArgumentList, type MethodName, wrapMethod } from "./wrap-function";
 import type { Writer } from "./writer";
 
@@ -38,9 +35,7 @@ const OPTIONS_POSITION: Record<CommandMethod, number> = {
   exec: POSITION_AFTER_COMMAND,
   execSync: POSITION_AFTER_COMMAND,
 };
-const MAXIMUM_ARGUMENT_LENGTH = 4096;
-const COMMAND_WORDS = 6;
-const COMMAND_LENGTH = 300;
+const SHELL_METHODS = new Set<CommandMethod>(["exec", "execSync"]);
 
 const isOptions = (value: CommandArgument): value is CommandOptions =>
   typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof URL);
@@ -70,50 +65,16 @@ export const childEnvironment = ({
   };
 };
 
-const commandParts = ({
-  file,
-  args,
-}: {
-  file: PathValue;
-  args: ReadonlyArray<string>;
-}): { parts: PathValue[] } => ({
-  parts:
-    typeof file === "string" && /\s/.test(file) && args.length === 0
-      ? [file, ...file.split(/\s+/)]
-      : [file, ...args],
-});
-
-const recordCommand = ({
-  writer,
-  file,
-  args,
+const launchOf = ({
+  name,
   options,
 }: {
-  writer: Writer;
-  file: PathValue;
-  args: ReadonlyArray<string>;
+  name: CommandMethod;
   options?: CommandOptions;
-}) => {
-  const cwd = toPathString({ value: options?.cwd }).text ?? process.cwd();
-  const { parts } = commandParts({ file, args });
-  writer.record({
-    kind: "command",
-    value: parts.slice(0, COMMAND_WORDS).join(" ").slice(0, COMMAND_LENGTH),
-  });
-  parts
-    .filter(
-      (part): part is string =>
-        typeof part === "string" && part.length <= MAXIMUM_ARGUMENT_LENGTH && !part.startsWith("-"),
-    )
-    .map((part) => path.resolve(cwd, part.replace(/^['"]|['"]$/g, "")))
-    .filter((filePath) => fs.existsSync(filePath))
-    .forEach((filePath) => {
-      writer.record({ kind: "read", value: filePath });
-    });
-  writer.record({ kind: "exists", value: path.resolve(cwd) });
-  const program = String(toPathString({ value: file }).text);
-  const { opaque } = writer.silently({ run: () => isOpaqueCommand({ file: program, args, cwd }) });
-  if (opaque) writer.record({ kind: "command", value: UNRECORDED_SUBPROCESS });
+}): { launch: Launch } => {
+  if (name === "fork") return { launch: "fork" };
+  const shell = SHELL_METHODS.has(name) || Boolean(options && "shell" in options && options.shell);
+  return { launch: shell ? "shell" : "file" };
 };
 
 const optionsIndexOf = ({
@@ -172,9 +133,11 @@ export const installChildProcessHooks = ({
             : [];
         recordCommand({
           writer,
+          launch: launchOf({ name, options }).launch,
           file: pathValueSchema.safeParse(command).data,
           args: commandArguments,
-          options,
+          cwd: toPathString({ value: options?.cwd }).text ?? process.cwd(),
+          environment: options?.env,
         });
       },
       replaceArguments: ({ args }) => {
