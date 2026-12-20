@@ -39,8 +39,9 @@ export const localPackageLinks = ({
   packageJsonTexts: [string, string][];
 }): { links: Record<string, string[]> } => {
   const manifests = packageJsonTexts.map(([filePath, text]) => manifestOf({ filePath, text }));
-  const directoryByName = new Map(
-    manifests.flatMap(({ directory, name }) => (name === undefined ? [] : [[name, directory]])),
+  const directoriesByName = Map.groupBy(
+    manifests.filter((manifest) => manifest.name !== undefined),
+    ({ name }) => name,
   );
   return {
     links: Object.fromEntries(
@@ -48,43 +49,56 @@ export const localPackageLinks = ({
         directory,
         specifiers.flatMap(([name, specifier]) => {
           const localPath = LOCAL_PATH.exec(specifier)?.[1];
-          const target =
-            localPath === undefined
-              ? directoryByName.get(WORKSPACE_ALIAS.exec(specifier)?.[1] ?? name)
-              : path.join(directory, localPath);
-          return target === undefined ? [] : [target];
+          return localPath === undefined
+            ? (directoriesByName.get(WORKSPACE_ALIAS.exec(specifier)?.[1] ?? name) ?? []).map(
+                (manifest) => manifest.directory,
+              )
+            : [path.join(directory, localPath, ".")];
         }),
       ]),
     ),
   };
 };
 
-const closureOf = ({
-  directory,
-  links,
-  visited,
+const spreadChanges = ({
+  frontier,
+  dependents,
+  found,
 }: {
-  directory: string;
-  links: Record<string, string[]>;
-  visited: ReadonlySet<string>;
-}): ReadonlySet<string> =>
-  (links[directory] ?? []).reduce<ReadonlySet<string>>(
-    (found, dependency) =>
-      found.has(dependency)
-        ? found
-        : closureOf({ directory: dependency, links, visited: new Set(found).add(dependency) }),
-    visited,
+  frontier: [string, string][];
+  dependents: Map<string, string[]>;
+  found: ReadonlyMap<string, string>;
+}): ReadonlyMap<string, string> => {
+  const next = frontier.flatMap(([directory, changed]) =>
+    (dependents.get(directory) ?? []).map((dependent): [string, string] => [dependent, changed]),
   );
+  const fresh = [...new Map(next.filter(([dependent]) => !found.has(dependent)))];
+  return fresh.length === 0
+    ? found
+    : spreadChanges({ frontier: fresh, dependents, found: new Map([...found, ...fresh]) });
+};
 
-export const localDependencyClosures = ({
+export const changedLocalDependencies = ({
   links,
+  changedDirectories,
 }: {
   links: Record<string, string[]>;
-}): { localDependencies: Map<string, ReadonlySet<string>> } => ({
-  localDependencies: new Map(
-    Object.keys(links).map((directory) => [
-      directory,
-      closureOf({ directory, links, visited: new Set([directory]) }),
+  changedDirectories: Set<string>;
+}): { changedDependencyOf: ReadonlyMap<string, string> } => {
+  const edges = Object.entries(links).flatMap(([directory, dependencies]) =>
+    dependencies.map((dependency) => ({ dependency, directory })),
+  );
+  const dependents = new Map(
+    [...Map.groupBy(edges, ({ dependency }) => dependency)].map(([dependency, group]) => [
+      dependency,
+      group.map(({ directory }) => directory),
     ]),
-  ),
-});
+  );
+  const seeds = [...changedDirectories].map((directory): [string, string] => [
+    directory,
+    directory,
+  ]);
+  return {
+    changedDependencyOf: spreadChanges({ frontier: seeds, dependents, found: new Map(seeds) }),
+  };
+};

@@ -15,7 +15,7 @@ export type SelectionContext = {
   anyPackageChanged: boolean;
   resolveChangedDirectories: Set<string>;
   packageDirectories: string[];
-  localDependencies: Map<string, ReadonlySet<string>>;
+  changedDependencyOf: ReadonlyMap<string, string>;
   functionChanges: Map<string, FunctionChange>;
   usePreviousFailures: boolean;
   coverWholeFiles: boolean;
@@ -118,9 +118,7 @@ const readFileReason = ({
   }
   if (tracked || filePath.startsWith("node_modules")) return {};
   const { directory } = ownerPackage({ context, filePath });
-  const changed = [...(context.localDependencies.get(directory) ?? [directory])].find((candidate) =>
-    context.changedDirectories.has(candidate),
-  );
+  const changed = context.changedDependencyOf.get(directory);
   return changed === undefined
     ? {}
     : { reason: { kind: "owner", subject: `${changed} via ${filePath}` } };
