@@ -27,7 +27,7 @@ export default defineConfig({
 `mode` は必須です。それぞれの値の意味は [モード](../../README.ja.md#モード) を見てください。
 `vitest run` はいつも通りのままです。
 `test.projects` を使う時も、ルートの設定に入れたプラグインがその中に書いた project にも効きます。
-設定ファイルだけの project はプラグインが足す reporter で記録するため、そうした project で CLI に `--reporter` を渡すと、テスト結果なしで記録を残します (次の回に前回失敗したテストを先に流せません)。また、その project のテストは絞れず全部流れます。reporter は設定ファイルで指定してください。
+設定ファイルだけの project はプラグインが Vitest の reporter に足す reporter で記録とテストの絞り込みをするため、そうした project で CLI に `--reporter` を渡すと記録を残さず、その project のテストを全部流します。reporter は設定の `reporters` で指定してください。
 GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `XXX` に渡します。変数名は自由です (burstci は読みません)。
 
 ## script からモードを切り替える
@@ -57,3 +57,7 @@ Vitest 3 では変わったファイルを git から求めるため、記録し
 
 - `vmThreads`・`vmForks` の pool では記録が取れません (その時は全部流します)。
 - browser mode のテストファイルは記録できないため、毎回流します。記録の後にその数を表示します。
+
+## 選んだ理由の記録
+
+毎回、各テストを流した理由と流さなかったテストを `.burstci/last-selection.json` に書きます。[選んだ理由の記録](../../README.ja.md#選んだ理由の記録) を見てください。

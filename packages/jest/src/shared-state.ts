@@ -17,17 +17,12 @@ export const jestRecordingEnvironment = defineEnvironment({
   },
 });
 
-export const transformEnvironment = defineEnvironment({
-  shape: { BURSTCI_CURRENT_TESTS: z.string().optional() },
-});
-
-const transformEntrySchema = z.union([z.string(), z.tuple([z.string(), z.json()])]);
+const transformEntrySchema = z.union([z.string(), z.tuple([z.string(), z.looseObject({})])]);
 
 export const jestConfigSchema = z.looseObject({
   transform: z.record(z.string(), transformEntrySchema).optional(),
   rootDir: z.string().optional(),
   testPathIgnorePatterns: z.array(z.string()).optional(),
-  testEnvironment: z.string().optional(),
   runtime: z.string().optional(),
   moduleLoader: z.string().optional(),
   testEnvironmentOptions: z.record(z.string(), z.json()).optional(),

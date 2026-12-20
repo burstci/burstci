@@ -52,3 +52,7 @@ When nothing is selected, the "No tests found" failure is turned into a pass.
 - Browser scripts need sourcemaps; without them the source files are unknown and a warning is printed.
 - Every page script that is loaded becomes a dependency, so a build that bundles everything into one file selects almost every test for a page change.
 - Server reads are not split per test; a server change runs every test.
+
+## Selection report
+
+Each run writes why each test file ran or was skipped to `.burstci/last-selection.json`; see [Selection report](../../README.md#selection-report).

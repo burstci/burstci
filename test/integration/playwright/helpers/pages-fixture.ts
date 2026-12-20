@@ -1,5 +1,8 @@
+import fs from "node:fs";
 import type { Workspace } from "../../../helpers/workspace";
 import { installPlaywright, launchOptions } from "./session";
+
+const EXECUTABLE = 0o755;
 
 const FILES: Record<string, string> = {
   "package.json":
@@ -57,10 +60,17 @@ test('b page', async ({ page }) => { await page.goto('/b.html'); await expect(pa
   "tests/api.spec.js": `const { test, expect } = require('@playwright/test');
 test('api', async ({ request }) => { expect(await (await request.get('/api/data')).json()).toEqual({ n: 1 }); });
 `,
-  "tests/c.spec.js": `const { test, expect } = require('@playwright/test');
+  "tests/c.spec.js": `const { test, expect, _electron } = require('@playwright/test');
 const fs = require('fs'), path = require('path');
-test('c fixture', async () => { expect(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/x.json'), 'utf8')).v).toBe(1); });
+test('c fixture', async () => {
+  if (process.env.FIXTURE_ELECTRON) {
+    test.fail();
+    await _electron.launch({ executablePath: path.join(__dirname, '../tools/fake-electron') });
+  }
+  expect(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/x.json'), 'utf8')).v).toBe(1);
+});
 `,
+  "tools/fake-electron": "#!/bin/sh\nexit 1\n",
 };
 
 const config = () => ({
@@ -86,6 +96,7 @@ export const preparePagesFixture = ({
 }) => {
   workspace.reset();
   workspace.write({ files: { ...FILES, "playwright.config.js": config().text } });
+  fs.chmodSync(workspace.inside({ file: "tools/fake-electron" }).filePath, EXECUTABLE);
   installPlaywright({ workspace, version, extraPackages: ["esbuild"] });
   workspace.commit();
 };

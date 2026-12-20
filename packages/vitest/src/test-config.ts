@@ -2,11 +2,25 @@ import path from "node:path";
 import type { Plan } from "@burstci/core";
 import type { Vitest } from "vitest/node";
 import { z } from "zod";
+import { includesBurstci } from "./inline-projects";
 
 const GLOB_SPECIAL_CHARACTERS = /[()[\]{}*?!+@]/g;
 
 const escapeGlob = ({ pattern }: { pattern: string }): { escaped: string } => ({
   escaped: pattern.replace(GLOB_SPECIAL_CHARACTERS, "\\$&"),
+});
+
+const skippedPatterns = ({
+  plan,
+  directory,
+}: {
+  plan: Plan;
+  directory: string;
+}): { patterns: string[] } => ({
+  patterns: plan.skippedTests
+    .map((testFile) => path.relative(directory, path.join(plan.root, testFile)))
+    .filter((relativePath) => !relativePath.startsWith(".."))
+    .map((relativePath) => escapeGlob({ pattern: relativePath }).escaped),
 });
 
 export const testConfig = async ({
@@ -20,15 +34,14 @@ export const testConfig = async ({
 }) => {
   if (plan.runAll) return {};
   const { configDefaults } = await import("vitest/config");
-  const testDirectory = path.resolve(root, userTest.dir ?? "");
-  const skipped = plan.skippedTests.map(
-    (testFile) =>
-      escapeGlob({ pattern: path.relative(testDirectory, path.join(plan.root, testFile)) }).escaped,
-  );
-  const changedFiles = plan.changedFiles.map((filePath) => path.join(plan.root, filePath));
+  const { patterns } = skippedPatterns({
+    plan,
+    directory: path.resolve(root, userTest.dir ?? ""),
+  });
+  const changedFiles = plan.changedFiles.map(({ filePath }) => path.join(plan.root, filePath));
   return {
     test: {
-      exclude: [...(userTest.exclude ?? configDefaults.exclude), ...skipped],
+      exclude: [...(userTest.exclude ?? configDefaults.exclude), ...patterns],
       passWithNoTests: true,
       coverage: { changed: plan.recordCommitSha },
       experimental: { vcsProvider: { findChangedFiles: async () => changedFiles } },
@@ -38,14 +51,16 @@ export const testConfig = async ({
 
 export const excludeSkippedTests = ({ plan, vitest }: { plan?: Plan; vitest: Vitest }) => {
   if (plan === undefined || plan.runAll) return;
-  vitest.projects.forEach((project) => {
-    const projectDirectory = project.config.dir ?? project.config.root;
-    const patterns = plan.skippedTests
-      .map((testFile) => path.relative(projectDirectory, path.join(plan.root, testFile)))
-      .filter((relativePath) => !relativePath.startsWith(".."))
-      .map((relativePath) => escapeGlob({ pattern: relativePath }).escaped);
-    project.config.exclude.push(...patterns);
-  });
+  if (!includesBurstci({ plugins: vitest.vite.config.plugins })) return;
+  vitest.projects
+    .filter((project) => !includesBurstci({ plugins: project.vite.config.plugins }))
+    .forEach((project) => {
+      const { patterns } = skippedPatterns({
+        plan,
+        directory: project.config.dir ?? project.config.root,
+      });
+      Reflect.set(project.config, "exclude", [...project.config.exclude, ...patterns]);
+    });
 };
 
 const excludeObjectSchema = z.object({
