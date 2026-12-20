@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export const jestEnvironment = defineEnvironment({
   shape: {
-    BURSTCI_JEST_STATE: z.string().default(""),
+    BURSTCI_JEST_STATE_FILE: z.string().default(""),
     BURSTCI_RECORDER_PATH: z.string().optional(),
     BURSTCI_RECORDING_DIRECTORY: z.string().optional(),
   },
@@ -39,3 +39,5 @@ export const jestStateSchema = z.object({
   recordingDirectory: z.string(),
   config: jestConfigSchema,
 });
+
+export type JestState = z.infer<typeof jestStateSchema>;

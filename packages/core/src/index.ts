@@ -46,6 +46,7 @@ export {
   recorderPath,
   recordingBase,
   recordingEnvironment,
+  removeDirectory,
   saveRecording,
 } from "./recording/index";
 export { reportMissCheck } from "./recording/miss-check";

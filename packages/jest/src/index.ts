@@ -4,7 +4,6 @@ import {
   createPlan,
   type Mode,
   modeOptionSchema,
-  parseJson,
   recorderPath,
   recordingEnvironment,
   reportPlan,
@@ -12,12 +11,8 @@ import {
 import { z } from "zod";
 import { isLoadingProjects, readProjectPaths } from "./project-paths";
 import { loadedJestRuntime, wrappedRuntime } from "./runtime-settings";
-import {
-  type JestConfig,
-  jestConfigSchema,
-  jestEnvironment,
-  jestStateSchema,
-} from "./shared-state";
+import { type JestConfig, jestConfigSchema, jestEnvironment } from "./shared-state";
+import { readJestState, writeJestState } from "./state-file";
 import { wrappedTransforms } from "./transforms";
 import { checkVersion } from "./version-check";
 
@@ -43,11 +38,11 @@ const resolveUserConfig = async ({ config }: { config: ConfigInput }) => {
 
 const finalConfigs = new Map<string, JestConfig>();
 
-const savedConfig = () => {
-  const text = jestEnvironment.read().values.BURSTCI_JEST_STATE;
-  const { value } = parseJson({ text, schema: jestStateSchema });
-  return { config: finalConfigs.get(text) ?? value?.config };
-};
+const savedConfig = () => ({
+  config:
+    finalConfigs.get(jestEnvironment.read().values.BURSTCI_JEST_STATE_FILE) ??
+    readJestState().state?.config,
+});
 
 const optionsSchema = z.object({ mode: modeOptionSchema }).prefault({});
 
@@ -126,15 +121,16 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
           BURSTCI_RECORDER_PATH: recorderPath,
         },
       });
-    const state = JSON.stringify({
-      root: plan.root,
-      project: plan.project,
-      shouldRecord: plan.shouldRecord,
-      recordingDirectory: recording?.recordingDirectory ?? "",
-      config: finalConfig,
+    const { file } = writeJestState({
+      state: {
+        root: plan.root,
+        project: plan.project,
+        shouldRecord: plan.shouldRecord,
+        recordingDirectory: recording?.recordingDirectory ?? "",
+        config: finalConfig,
+      },
     });
-    finalConfigs.set(state, finalConfig);
-    jestEnvironment.write({ values: { BURSTCI_JEST_STATE: state } });
+    finalConfigs.set(file, finalConfig);
     return finalConfig;
   };
 };

@@ -2,7 +2,8 @@ import path from "node:path";
 import { constructible, finishRecording, guarded, recordedMessage } from "@burstci/core";
 import { z } from "zod";
 import { closeOpenRuntime } from "./open-runtime";
-import { jestEnvironment, jestStateSchema } from "./shared-state";
+import { jestStateSchema } from "./shared-state";
+import { readJestState } from "./state-file";
 
 const testResultSchema = z.object({
   testFilePath: z.string(),
@@ -14,7 +15,7 @@ const testResultSchema = z.object({
 const aggregatedResultSchema = z.object({ testResults: z.array(testResultSchema) });
 
 const saveRecord = ({ results }: { results: object }) => {
-  const state = jestStateSchema.parse(JSON.parse(jestEnvironment.read().values.BURSTCI_JEST_STATE));
+  const state = jestStateSchema.parse(readJestState().state);
   const { testResults } = aggregatedResultSchema.parse(results);
   const relative = (filePath: string) => path.relative(state.root, filePath);
   const { filePath, testCount, unrecordedCount } = finishRecording({
