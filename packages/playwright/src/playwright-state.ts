@@ -10,6 +10,7 @@ export const playwrightEnvironment = defineEnvironment({
     BURSTCI_RECORDING_DIRECTORY: optionalText,
     BURSTCI_CURRENT_TESTS: optionalText,
     BURSTCI_REPOSITORY_ROOT: optionalText,
+    BURSTCI_RECORDER_HOOK: optionalText,
     NODE_OPTIONS: z.string().default(""),
     CI: optionalText,
   },
@@ -25,7 +26,6 @@ export const playwrightStateSchema = z.object({
   skippedTests: z.array(z.string()),
   recordCommitSha: z.string().optional(),
   recordingDirectory: z.string().optional(),
-  recorderOptions: z.string().optional(),
   configDirectory: z.string(),
 });
 

@@ -40,7 +40,6 @@ const stateFromPlan = ({
   const state = playwrightStateSchema.parse({
     ...plan,
     recordingDirectory: recording?.recordingDirectory,
-    recorderOptions: recording ? `--import=${recorderPath}` : undefined,
     configDirectory,
   });
   return { state };
@@ -60,12 +59,13 @@ const planHere = ({
   });
 
 const prepareRecording = ({ state }: { state: PlaywrightState }) => {
-  if (!state.shouldRecord || !state.recordingDirectory || !state.recorderOptions) return;
+  if (!state.shouldRecord || !state.recordingDirectory) return;
   const workerHook = pathToFileURL(path.join(__dirname, "worker-hook.js")).href;
   const { values } = playwrightEnvironment.read();
   playwrightEnvironment.write({
     values: {
-      NODE_OPTIONS: `${values.NODE_OPTIONS} --import=${workerHook} ${state.recorderOptions}`.trim(),
+      NODE_OPTIONS: `${values.NODE_OPTIONS} --import=${recorderPath}`.trim(),
+      BURSTCI_RECORDER_HOOK: workerHook,
       BURSTCI_RECORDING_DIRECTORY: state.recordingDirectory,
       BURSTCI_CURRENT_TESTS: SERVER_MARK,
       BURSTCI_REPOSITORY_ROOT: state.root,
