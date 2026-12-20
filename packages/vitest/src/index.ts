@@ -19,7 +19,7 @@ import type { Vitest } from "vitest/node";
 import { z } from "zod";
 import { inlineProjectsWithoutBurstci } from "./inline-projects";
 import { reporterOnCommandLine, reportersWithInit } from "./reporters";
-import { testConfig } from "./test-config";
+import { excludeSkippedTests, testConfig } from "./test-config";
 import { checkVersion } from "./version-check";
 
 const workerHookPath = fileURLToPath(new URL("./worker-hook.js", import.meta.url));
@@ -42,21 +42,11 @@ type SharedState = {
 
 const state: SharedState = { configDependencies: new Set(), finished: false };
 
-const reportMissingResults = () => {
-  if (!reporterOnCommandLine().given) return;
-  process.stdout.write(
-    "burstci: did not save the record, because a --reporter option replaced the reporter burstci reads test results from (set reporters in the config instead)\n",
-  );
-};
-
 const finish = () => {
   const { plan, recordingDirectory, vitest } = state;
   if (state.finished || !plan?.shouldRecord || !recordingDirectory) return;
   state.finished = true;
-  if (vitest === undefined) {
-    reportMissingResults();
-    return;
-  }
+  if (vitest === undefined) return;
   const relative = (filePath: string) => path.relative(plan.root, filePath);
   guarded({
     label: "saving the record",
@@ -82,6 +72,19 @@ const finish = () => {
   });
 };
 
+const reportReplacedReporter = () => {
+  const { plan, vitest } = state;
+  if (plan === undefined || vitest !== undefined || !reporterOnCommandLine().given) return;
+  const effects = [
+    ...(plan.runAll ? [] : ["ran every test in projects loaded from their own config files"]),
+    ...(plan.shouldRecord ? ["did not save the record"] : []),
+  ];
+  if (effects.length === 0) return;
+  process.stdout.write(
+    `burstci: ${effects.join(" and ")}, because a --reporter option replaced the reporter burstci adds (set reporters in the config instead)\n`,
+  );
+};
+
 const setUp = async ({
   root,
   record,
@@ -100,6 +103,7 @@ const setUp = async ({
   const plan = { ...created, shouldRecord: created.shouldRecord && record };
   reportPlan({ plan, testTool: "vitest" });
   state.plan = plan;
+  process.once("exit", reportReplacedReporter);
   if (plan.shouldRecord) {
     process.once("exit", finish);
     const { recordingDirectory, environment } = recordingEnvironment();
@@ -130,6 +134,7 @@ const resolvedConfigSchema = z.object({
 const configure = ({ vitest }: { vitest: Vitest }) => {
   if (state.vitest) return;
   state.vitest = vitest;
+  excludeSkippedTests({ plan: state.plan, vitest });
   vitest.onClose(finish);
 };
 

@@ -9,7 +9,7 @@ const projectsConfigSchema = z.object({
 });
 const burstciPluginSchema = z.object({ name: z.literal("burstci") });
 
-const includesBurstci = ({ plugins }: { plugins: PluginEntry[] }) =>
+export const includesBurstci = ({ plugins }: { plugins: readonly PluginEntry[] }) =>
   plugins
     .flat(Number.POSITIVE_INFINITY)
     .some((plugin) => burstciPluginSchema.safeParse(plugin).success);
