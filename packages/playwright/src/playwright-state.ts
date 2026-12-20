@@ -26,7 +26,6 @@ export const playwrightStateSchema = z.object({
   skippedTests: z.array(z.string()),
   recordCommitSha: z.string().optional(),
   recordingDirectory: z.string().optional(),
-  recorderOptions: z.string().optional(),
   configDirectory: z.string(),
 });
 
