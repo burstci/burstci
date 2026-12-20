@@ -11,6 +11,13 @@ type Runtime = { teardown: () => void };
 const configSchema = z.looseObject({
   testEnvironmentOptions: z.looseObject({ burstciRuntime: z.string() }),
 });
+const environmentSchema = z.looseObject({
+  global: z.looseObject({
+    process: z.looseObject({
+      env: z.custom<NodeJS.ProcessEnv>((value) => typeof value === "object" && value !== null),
+    }),
+  }),
+});
 const runtimeConstructorSchema = z.custom<RuntimeConstructor>(
   (value) => typeof value === "function",
 );
@@ -63,9 +70,11 @@ const createRuntime = ({ args }: { args: Array<object | string> }) => {
     },
   });
   activate({ recorder });
+  const sandboxVariables = environmentSchema.parse(args[1]).global.process.env;
   Object.entries(environmentVariablesFor({ testPath })).forEach(([key, value]) => {
     savedVariables.set(key, process.env[key]);
     process.env[key] = value;
+    sandboxVariables[key] = value;
   });
   const runtime = runtimeSchema.parse(Reflect.construct(OriginalRuntime, args));
   const { teardown } = runtime;
