@@ -7,7 +7,8 @@ const inlineProjectSchema = z.looseObject({ plugins: z.array(pluginEntrySchema).
 const projectsConfigSchema = z.object({
   test: z.object({ projects: z.array(pluginEntrySchema).default([]) }).default({ projects: [] }),
 });
-const burstciPluginSchema = z.object({ name: z.literal("burstci") });
+export const PROJECT_PLUGIN_NAME = "burstci:project";
+const burstciPluginSchema = z.object({ name: z.enum(["burstci", PROJECT_PLUGIN_NAME]) });
 
 export const includesBurstci = ({ plugins }: { plugins: readonly PluginEntry[] }) =>
   plugins
