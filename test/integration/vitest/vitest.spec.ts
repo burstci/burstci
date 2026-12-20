@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { beforeAll, describe, expect, test } from "vitest";
+import { writtenSelectionReports } from "../../helpers/selection-report";
 import { createWorkspace } from "../../helpers/workspace";
 import { prepareVitestFixture } from "./helpers/fixture";
 import { runVitest, VITEST_VERSIONS } from "./helpers/session";
@@ -51,6 +52,9 @@ describe.each(VITEST_VERSIONS)("vitest $version", ({ version, node }) => {
 
   test("no change runs nothing", () => {
     expect(run({ mode: "select" }).tests).toEqual([]);
+    expect(writtenSelectionReports({ workspace }).reports).toContainEqual(
+      expect.objectContaining({ testTool: "vitest", mode: "select" }),
+    );
   });
 
   test.each<{ title: string; change: Change; tests: string[]; record?: boolean }>([

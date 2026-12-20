@@ -10,7 +10,7 @@ import {
 } from "@burstci/core";
 import { z } from "zod";
 import { isLoadingProjects, readProjectPaths } from "./project-paths";
-import { wrappedRuntime } from "./runtime-settings";
+import { loadedJestRuntime, wrappedRuntime } from "./runtime-settings";
 import { type JestConfig, jestConfigSchema, jestEnvironment } from "./shared-state";
 import { readJestState, writeJestState } from "./state-file";
 import { wrappedTransforms } from "./transforms";
@@ -36,7 +36,13 @@ const resolveUserConfig = async ({ config }: { config: ConfigInput }) => {
   return { userConfig: jestConfigSchema.parse(resolved) };
 };
 
-const savedConfig = () => ({ config: readJestState().state?.config });
+const finalConfigs = new Map<string, JestConfig>();
+
+const savedConfig = () => ({
+  config:
+    finalConfigs.get(jestEnvironment.read().values.BURSTCI_JEST_STATE_FILE) ??
+    readJestState().state?.config,
+});
 
 const optionsSchema = z.object({ mode: modeOptionSchema }).prefault({});
 
@@ -51,32 +57,36 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
     if (!checkVersion().supported) return { ...userConfig, rootDir: root };
     const { mode: modeOption } = optionsSchema.parse(options);
     const { plan } = createPlan({ cwd: root, projectRoot: root, modeOption });
-    reportPlan({ plan });
-    const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
-    const projectRoot = ({ project }: { project: JestConfig }) => ({
-      rootDir: path.resolve(directory, project.rootDir ?? userConfig.rootDir ?? "."),
-    });
-    const projectSettings = ({ project }: { project: JestConfig }) => ({
-      ...(plan.runAll
-        ? {}
-        : {
-            testPathIgnorePatterns: [
-              ...(project.testPathIgnorePatterns ?? ["/node_modules/"]),
-              ...plan.skippedTests.map(
-                (testFile) => `^${escapeRegExp({ text: path.join(plan.root, testFile) }).escaped}$`,
-              ),
-            ],
-          }),
-      ...(recording
-        ? {
-            ...wrappedRuntime({ project, rootDir: projectRoot({ project }).rootDir }),
-            ...wrappedTransforms({
-              transform: project.transform,
-              rootDir: projectRoot({ project }).rootDir,
+    reportPlan({ plan, testTool: "jest" });
+    const recording = plan.shouldRecord
+      ? { ...recordingEnvironment(), ...loadedJestRuntime() }
+      : undefined;
+    const projectSettings = ({ project }: { project: JestConfig }) => {
+      const rootDir = path.resolve(directory, project.rootDir ?? userConfig.rootDir ?? ".");
+      return {
+        ...(plan.runAll
+          ? {}
+          : {
+              testPathIgnorePatterns: [
+                ...(project.testPathIgnorePatterns ?? ["/node_modules/"]),
+                ...plan.skippedTests.map(
+                  (testFile) =>
+                    `^${escapeRegExp({ text: path.join(plan.root, testFile) }).escaped}$`,
+                ),
+              ],
             }),
-          }
-        : {}),
-    });
+        ...(recording
+          ? {
+              ...wrappedRuntime({ project, rootDir, jestRuntime: recording.jestRuntime }),
+              ...wrappedTransforms({
+                transform: project.transform,
+                rootDir,
+                recordingDirectory: recording.recordingDirectory,
+              }),
+            }
+          : {}),
+      };
+    };
     const { projects: projectEntries } = await readProjectPaths({
       projects: userConfig.projects,
       rootDir: root,
@@ -120,6 +130,7 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
         config: finalConfig,
       },
     });
+    finalConfigs.set(jestEnvironment.read().values.BURSTCI_JEST_STATE_FILE, finalConfig);
     return finalConfig;
   };
 };

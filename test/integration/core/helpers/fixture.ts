@@ -20,6 +20,8 @@ const LIB = `import fs from 'node:fs'
 export const lib = () => fs.readFileSync(new URL('./cache.txt', import.meta.url), 'utf8')
 `;
 
+const UNREADABLE_EXECUTABLE = 0o711;
+
 const IGNORED = [
   "node_modules/",
   ".burstci/",
@@ -55,13 +57,25 @@ export const prepareCoreFixture = ({ workspace }: { workspace: Workspace }) => {
       "runner.mjs": fs.readFileSync(RUNNER, "utf8"),
       "scripts/generate-middle.mjs": GENERATE_MIDDLE,
       "scripts/generate-output.mjs": GENERATE_OUTPUT,
+      "scripts/child-script": "process.exitCode = 0\n",
+      "tools/bin/true x": "#!/usr/bin/env node\n",
+      "tools/unreadable-tool": "#!/bin/sh\n",
       "src/template.txt": "template\n",
       "src/shared.json": '{"shared":1}\n',
       "src/rewritten.txt": "rewritten\n",
       "src/listing/one.txt": "one\n",
       "packages/legacy/index.cjs": "module.exports = { legacy: () => 1 }\n",
       ".github/workflows/ci.yml": "name: ci\n",
-      "packages/lib/package.json": '{ "name": "lib", "type": "module", "main": "index.js" }\n',
+      "packages/lib/package.json":
+        '{ "name": "lib", "type": "module", "main": "index.js", "devDependencies": { "builder": "workspace:*", "helper": "workspace:@fixture/aliased@*", "linked": "file:../linked-folder/", "outside": "link:../../vendor-outside", "registry": "1.0.0" } }\n',
+      "packages/aliased/package.json": '{ "name": "@fixture/aliased" }\n',
+      "packages/aliased/helper.txt": "helper\n",
+      "packages/linked-folder/package.json": "{}\n",
+      "packages/linked-folder/linked.txt": "linked\n",
+      "packages/builder/package.json":
+        '{ "name": "builder", "dependencies": { "lib": "workspace:*" } }\n',
+      "packages/builder/template.txt": "template\n",
+      "examples/builder/package.json": '{ "name": "builder" }\n',
       "packages/lib/index.js": LIB,
       "packages/lib/cache.txt": "cache\n",
       "packages/lib/notes.txt": "notes\n",
@@ -81,9 +95,9 @@ export const prepareCoreFixture = ({ workspace }: { workspace: Workspace }) => {
   installBurstci({ workspace, packages: ["core"] });
   workspace.write({
     files: {
-      "node_modules/.bin/true": "#!/usr/bin/env node\n",
-      "node_modules/.bin/true x": "#!/usr/bin/env node\n",
+      "node_modules/.bin/sh": "#!/usr/bin/env node\n",
     },
   });
+  fs.chmodSync(workspace.inside({ file: "tools/unreadable-tool" }).filePath, UNREADABLE_EXECUTABLE);
   workspace.commit();
 };

@@ -6,7 +6,10 @@ import { z } from "zod";
 const storedBaseSchema = z.object({
   snapshot: recordSchema
     .pick({ pnpmVersions: true, packageJsonResolveFields: true, tsconfigTexts: true })
-    .extend({ tree: z.array(z.tuple([z.string(), z.string()])) }),
+    .extend({
+      tree: z.array(z.tuple([z.string(), z.string()])),
+      localPackageLinks: z.record(z.string(), z.array(z.string())),
+    }),
   previous: recordSchema.optional(),
 });
 

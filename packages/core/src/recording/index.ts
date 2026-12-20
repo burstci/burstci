@@ -184,7 +184,7 @@ export const recordedMessage = ({
 }): { message: string } => ({
   message: `burstci: recorded dependencies of ${testCount} test files (${path.relative(root, filePath)})${
     unrecordedCount > 0
-      ? `; ${unrecordedCount} test files ran without being recorded (in browser mode or a runner that skips burstci, for example), so they run every time`
+      ? `; ${unrecordedCount} test files ran without being recorded, so they run every time`
       : ""
   }\n`,
 });
