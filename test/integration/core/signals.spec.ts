@@ -10,6 +10,10 @@ process.on('SIGTERM', handler)
 console.log('own: ' + process.listenerCount('SIGTERM', handler))
 process.removeListener('SIGTERM', handler)
 console.log('visible: ' + JSON.stringify([process.eventNames().includes('SIGTERM'), process.listenerCount('SIGTERM'), process.listeners('SIGINT').length]))
+activeRecorder().recorder.addFinisher({ finish: () => console.log('finished on the signal') })
+process.kill(process.pid, 'SIGTERM')
+await new Promise((resolve) => setTimeout(resolve, 1000))
+console.log('still running')
 `;
 
 describe("core signal listeners on the latest Node", () => {
@@ -29,7 +33,7 @@ describe("core signal listeners on the latest Node", () => {
     workspace.commit();
   });
 
-  test("the listeners the recorder adds for signals stay hidden", () => {
+  test("the listeners the recorder adds for signals stay hidden and keep working", () => {
     const { output } = workspace.run({
       command: "node",
       args: ["runner.mjs"],
@@ -37,5 +41,7 @@ describe("core signal listeners on the latest Node", () => {
     });
     expect(output).toContain("own: 1");
     expect(output).toContain("visible: [false,0,0]");
+    expect(output).toContain("finished on the signal");
+    expect(output).not.toContain("still running");
   });
 });

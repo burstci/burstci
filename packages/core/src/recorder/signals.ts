@@ -35,6 +35,17 @@ export const flushOnExit = ({ finish }: { finish: () => void }) => {
   process.on("exit", finish);
 };
 
+const keepListening = ({ signal, handler }: { signal: NodeJS.Signals; handler: () => void }) => {
+  const relisten = (event: string | symbol) => {
+    if (event !== signal || process.listenerCount(signal) > 0) return;
+    if (Reflect.apply(originalListenerCount, process, [signal, handler]) === 0) return;
+    process.removeListener(signal, handler);
+    process.on(signal, handler);
+  };
+  hiddenListeners.add(relisten);
+  process.on("removeListener", relisten);
+};
+
 export const flushOnSignals = ({ finish }: { finish: () => void }) => {
   hideListeners();
   SIGNALS.forEach((signal) => {
@@ -47,5 +58,6 @@ export const flushOnSignals = ({ finish }: { finish: () => void }) => {
     };
     hiddenListeners.add(handler);
     process.on(signal, handler);
+    keepListening({ signal, handler });
   });
 };
