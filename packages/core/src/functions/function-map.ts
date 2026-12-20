@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { parseSync } from "oxc-parser";
+import { parseSync } from "oxc-parser/src-js/index.js";
 import { z } from "zod";
 import { attempt } from "../failure";
 
@@ -9,6 +9,8 @@ export const functionMapSchema = z.object({
 });
 
 export type FunctionMap = z.infer<typeof functionMapSchema>;
+
+export { parseSync };
 
 export const CALL_PROBE_NAME = "__burstciCall";
 

@@ -16,6 +16,7 @@ export {
   CALL_PROBE_NAME,
   type FunctionMap,
   instrumentSource,
+  parseSync,
 } from "./functions/function-map";
 export { hideCallProbes, stripCallProbes } from "./functions/hidden-probes";
 export { headCommitSha, snapshotTree } from "./git";
