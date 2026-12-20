@@ -10,11 +10,11 @@ import {
 } from "@burstci/core";
 import {
   type PlaywrightState,
-  parseState,
   playwrightEnvironment,
   playwrightStateSchema,
   SERVER_MARK,
 } from "./playwright-state";
+import { savedState, saveState } from "./state-file";
 
 const fallbackState = ({ configDirectory }: { configDirectory: string }): PlaywrightState => ({
   root: configDirectory,
@@ -80,12 +80,10 @@ export const decide = ({
   configDirectory: string;
   modeOption: ModeOption;
 }): { state: PlaywrightState } => {
-  const saved = parseState({
-    text: playwrightEnvironment.read().values.BURSTCI_PLAYWRIGHT_PLAN,
-  });
+  const saved = savedState();
   if (saved.state) return { state: saved.state };
   const { state } = planHere({ configDirectory, modeOption });
   prepareRecording({ state });
-  playwrightEnvironment.write({ values: { BURSTCI_PLAYWRIGHT_PLAN: JSON.stringify(state) } });
+  saveState({ state });
   return { state };
 };

@@ -1,4 +1,4 @@
-import { defineEnvironment, parseJson, planSchema } from "@burstci/core";
+import { defineEnvironment, planSchema } from "@burstci/core";
 import { z } from "zod";
 
 export const SERVER_MARK = "__burstci_server__";
@@ -6,7 +6,7 @@ const optionalText = z.string().optional();
 
 export const playwrightEnvironment = defineEnvironment({
   shape: {
-    BURSTCI_PLAYWRIGHT_PLAN: optionalText,
+    BURSTCI_PLAYWRIGHT_STATE_FILE: optionalText,
     BURSTCI_RECORDING_DIRECTORY: optionalText,
     BURSTCI_CURRENT_TESTS: optionalText,
     BURSTCI_REPOSITORY_ROOT: optionalText,
@@ -30,16 +30,3 @@ export const playwrightStateSchema = z.object({
 });
 
 export type PlaywrightState = z.infer<typeof playwrightStateSchema>;
-
-export const requiredState = ({
-  text,
-}: {
-  text: string | undefined;
-}): { state: PlaywrightState } => ({
-  state: playwrightStateSchema.parse(JSON.parse(String(text))),
-});
-
-export const parseState = ({ text }: { text: string | undefined }): { state?: PlaywrightState } => {
-  if (text === undefined) return {};
-  return { state: parseJson({ text, schema: playwrightStateSchema }).value };
-};
