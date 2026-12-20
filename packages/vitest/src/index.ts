@@ -37,10 +37,10 @@ type SharedState = {
   configDependencies: Set<string>;
   finished: boolean;
   setup?: Promise<{ plan: Plan }>;
-  versionCheck?: Promise<{ supported: boolean }>;
 };
 
 const state: SharedState = { configDependencies: new Set(), finished: false };
+const { supported } = checkVersion();
 
 const finish = () => {
   const { plan, recordingDirectory, vitest } = state;
@@ -148,8 +148,6 @@ const optionsSchema = z
 const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
   name: "burstci",
   config: async (config) => {
-    state.versionCheck ??= checkVersion();
-    const { supported } = await state.versionCheck;
     if (!supported) return {};
     inlineProjectsWithoutBurstci({ config }).projects.forEach(({ project, plugins }) => {
       Reflect.set(project, "plugins", [
