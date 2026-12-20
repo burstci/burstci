@@ -15,7 +15,7 @@ const REMOVING_TEST = `import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import { test } from 'vitest'
 test('removing', () => {
-  fs.rmSync(String(process.env.BURSTCI_RECORDING_DIRECTORY), { recursive: true, force: true })
+  fs.rmSync(String(process.env.BURSTCI_RECORDING_DIRECTORY), { recursive: true, force: true, maxRetries: 10 })
   const script = "require('node:fs').readFileSync('src/data.json')"
   spawnSync(process.execPath, ['-e', script], { stdio: 'inherit' })
 })
