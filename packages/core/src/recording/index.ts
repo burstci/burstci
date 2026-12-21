@@ -10,11 +10,12 @@ import { type Failure, guarded } from "../failure";
 import { headCommitSha } from "../git";
 import { FORMAT_VERSION, type RecordData } from "../record";
 import { activeRecorder } from "../recorder/handle";
+import { withRecorder } from "../recorder/node-options";
 import { type Snapshot, takeSnapshot } from "../snapshot";
 import { loadLatestRecord, saveRecord } from "../store/index";
 import { checkMisses, nextTotals, reportMissCheck } from "./miss-check";
 
-export const recorderPath = fileURLToPath(new URL("../recorder/index.js", import.meta.url));
+const recorderPath = fileURLToPath(new URL("../recorder/index.js", import.meta.url));
 
 export const recordingEnvironment = (): {
   recordingDirectory: string;
@@ -25,7 +26,8 @@ export const recordingEnvironment = (): {
     recordingDirectory,
     environment: {
       BURSTCI_RECORDING_DIRECTORY: recordingDirectory,
-      NODE_OPTIONS: `${coreEnvironment.read().values.NODE_OPTIONS} --import=${recorderPath}`.trim(),
+      NODE_OPTIONS: withRecorder({ nodeOptions: coreEnvironment.read().values.NODE_OPTIONS })
+        .nodeOptions,
     },
   };
 };

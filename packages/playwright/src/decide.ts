@@ -1,12 +1,11 @@
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import {
   createPlan,
   guarded,
   type ModeOption,
-  recorderPath,
   recordingEnvironment,
   reportPlan,
+  withRecorder,
 } from "@burstci/core";
 import {
   type PlaywrightState,
@@ -60,11 +59,11 @@ const planHere = ({
 
 const prepareRecording = ({ state }: { state: PlaywrightState }) => {
   if (!state.shouldRecord || !state.recordingDirectory) return;
-  const workerHook = pathToFileURL(path.join(__dirname, "worker-hook.js")).href;
+  const workerHook = path.join(__dirname, "worker-hook.js");
   const { values } = playwrightEnvironment.read();
   playwrightEnvironment.write({
     values: {
-      NODE_OPTIONS: `${values.NODE_OPTIONS} --import=${recorderPath}`.trim(),
+      NODE_OPTIONS: withRecorder({ nodeOptions: values.NODE_OPTIONS }).nodeOptions,
       BURSTCI_RECORDER_HOOK: workerHook,
       BURSTCI_RECORDING_DIRECTORY: state.recordingDirectory,
       BURSTCI_CURRENT_TESTS: SERVER_MARK,

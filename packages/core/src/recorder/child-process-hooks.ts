@@ -1,6 +1,7 @@
 import childProcess from "node:child_process";
 import { z } from "zod";
 import { pathValueSchema, toPathString } from "./entry-path";
+import { withRecorder } from "./node-options";
 import { type Launch, recordCommand } from "./record-command";
 import { type ArgumentList, type MethodName, wrapMethod } from "./wrap-function";
 import type { Writer } from "./writer";
@@ -42,23 +43,18 @@ const isOptions = (value: CommandArgument): value is CommandOptions =>
 
 export const childEnvironment = ({
   environment,
-  recorderPath,
   writer,
   directory,
 }: {
   environment?: NodeJS.ProcessEnv;
-  recorderPath: string;
   writer: Writer;
   directory: string;
 }): { environment: NodeJS.ProcessEnv } => {
   const base = environment ?? process.env;
-  const nodeOptions = base.NODE_OPTIONS ?? "";
   return {
     environment: {
       ...base,
-      NODE_OPTIONS: nodeOptions.includes(recorderPath)
-        ? nodeOptions
-        : `${nodeOptions} --import=${recorderPath}`.trim(),
+      NODE_OPTIONS: withRecorder({ nodeOptions: base.NODE_OPTIONS ?? "" }).nodeOptions,
       BURSTCI_RECORDING_DIRECTORY: directory,
       BURSTCI_CURRENT_TESTS: writer.currentTests().join("\n"),
     },
@@ -107,11 +103,9 @@ const withOptions = ({
 
 export const installChildProcessHooks = ({
   writer,
-  recorderPath,
   directory,
 }: {
   writer: Writer;
-  recorderPath: string;
   directory: string;
 }) => {
   COMMAND_METHODS.forEach((name) => {
@@ -144,7 +138,6 @@ export const installChildProcessHooks = ({
         const { index, options } = argumentsOf({ args });
         const { environment } = childEnvironment({
           environment: options?.env,
-          recorderPath,
           writer,
           directory,
         });

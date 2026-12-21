@@ -1,4 +1,4 @@
-import { constructible } from "@burstci/core";
+import { constructible, withRecorder } from "@burstci/core";
 import { z } from "zod";
 import { activate, deactivate } from "./file-hooks";
 import { closeOpenRuntime, trackOpenRuntime } from "./open-runtime";
@@ -40,7 +40,7 @@ const loadRuntime = ({ file }: { file: string }) => {
 const environmentVariablesFor = ({ testPath }: { testPath: string }) => {
   const { values } = jestRecordingEnvironment.read();
   return {
-    NODE_OPTIONS: `${values.NODE_OPTIONS} --import=${values.BURSTCI_RECORDER_PATH}`.trim(),
+    NODE_OPTIONS: withRecorder({ nodeOptions: values.NODE_OPTIONS }).nodeOptions,
     BURSTCI_CURRENT_TESTS: testPath,
   };
 };

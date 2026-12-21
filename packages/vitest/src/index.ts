@@ -108,14 +108,8 @@ const setUp = async ({
     process.once("exit", finish);
     const { recordingDirectory, environment } = recordingEnvironment();
     state.recordingDirectory = recordingDirectory;
-    applyEnvironment({
-      environment: {
-        ...environment,
-        NODE_OPTIONS: `${environment.NODE_OPTIONS} --import=${workerHookPath}`,
-      },
-    });
+    applyEnvironment({ environment: { ...environment, BURSTCI_RECORDER_PLUGIN: workerHookPath } });
     await importRecorderHere();
-    await import(workerHookPath);
   }
   return { plan };
 };

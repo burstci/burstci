@@ -37,13 +37,13 @@ export {
   UNRECORDED_SUBPROCESS,
 } from "./record";
 export { type PathValue, pathValueSchema, recordingEntry } from "./recorder/entry-path";
+export { withRecorder } from "./recorder/node-options";
 export { type MethodName, wrapMethod } from "./recorder/wrap-function";
 export {
   applyEnvironment,
   finishRecording,
   importRecorderHere,
   recordedMessage,
-  recorderPath,
   recordingBase,
   recordingEnvironment,
   removeDirectory,
