@@ -21,7 +21,16 @@
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "@playwright/test": ">=1.40"
+    "@playwright/test": ">=1.40",
+    "playwright": ">=1.40"
+  },
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    },
+    "playwright": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22.12"
