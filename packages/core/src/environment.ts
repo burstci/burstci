@@ -29,6 +29,7 @@ export const coreEnvironment = defineEnvironment({
     BURSTCI_RECORDING_DIRECTORY: optionalText,
     BURSTCI_CURRENT_TESTS: optionalText,
     BURSTCI_RECORDER_HOOK: optionalText,
+    BURSTCI_RECORDER_PLUGIN: optionalText,
     CI: optionalText,
     GITHUB_ACTIONS: optionalText,
     GITHUB_STEP_SUMMARY: optionalText,

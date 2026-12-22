@@ -4,14 +4,12 @@ import { z } from "zod";
 export const jestEnvironment = defineEnvironment({
   shape: {
     BURSTCI_JEST_STATE_FILE: z.string().default(""),
-    BURSTCI_RECORDER_PATH: z.string().optional(),
     BURSTCI_RECORDING_DIRECTORY: z.string().optional(),
   },
 });
 
 export const jestRecordingEnvironment = defineEnvironment({
   shape: {
-    BURSTCI_RECORDER_PATH: z.string(),
     BURSTCI_RECORDING_DIRECTORY: z.string(),
     NODE_OPTIONS: z.string().default(""),
   },

@@ -4,7 +4,6 @@ import {
   createPlan,
   type Mode,
   modeOptionSchema,
-  recorderPath,
   recordingEnvironment,
   reportPlan,
 } from "@burstci/core";
@@ -118,7 +117,6 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
       jestEnvironment.write({
         values: {
           BURSTCI_RECORDING_DIRECTORY: recording.recordingDirectory,
-          BURSTCI_RECORDER_PATH: recorderPath,
         },
       });
     const { file } = writeJestState({
