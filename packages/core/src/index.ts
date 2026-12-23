@@ -14,6 +14,7 @@ export {
 } from "./failure";
 export {
   CALL_PROBE_NAME,
+  callProbeOf,
   type FunctionMap,
   instrumentSource,
   parseSync,

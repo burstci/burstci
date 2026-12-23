@@ -118,8 +118,8 @@ const bodyOf = ({ node }: { node: FunctionNode }): BodyRange => ({
   end: node.body.end,
 });
 
-const probeOf = ({ filePath, index }: { filePath: string; index: number }) =>
-  `globalThis.${CALL_PROBE_NAME}?.(${JSON.stringify(filePath)},${index})`;
+export const callProbeOf = ({ filePath, index }: { filePath: string; index: number }) =>
+  `globalThis.Reflect.get(globalThis,"${CALL_PROBE_NAME}")?.(${JSON.stringify(filePath)},${index})`;
 
 type Insertion = { offset: number; text: string };
 
@@ -158,7 +158,7 @@ export const instrumentSource = ({
   const nestedIn = ({ owner }: { owner?: FunctionNode }) =>
     (nestedBodies.get(owner) ?? []).map(bodyOf);
   const insertions = functions.flatMap(({ node }, index) =>
-    insertionsOf({ node, probe: probeOf({ filePath, index }) }),
+    insertionsOf({ node, probe: callProbeOf({ filePath, index }) }),
   );
   return {
     code: replaced({

@@ -1,6 +1,6 @@
 import { CALL_PROBE_NAME } from "./function-map";
 
-const PROBE_CALL = String.raw`globalThis\.${CALL_PROBE_NAME}\?\.\("(?:\\.|[^"\\])*",\s*\d+\)`;
+const PROBE_CALL = String.raw`globalThis\.Reflect\.get\(globalThis,\s*"${CALL_PROBE_NAME}"\)\?\.\("(?:\\.|[^"\\])*",\s*\d+\)`;
 const STATEMENT_PROBES = new RegExp(String.raw`^[ \t]*${PROBE_CALL};\n|;?${PROBE_CALL};`, "gm");
 const EXPRESSION_PROBE = new RegExp(String.raw`\(${PROBE_CALL},\s*`);
 const TOKENS =

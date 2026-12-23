@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { CALL_PROBE_NAME, instrumentSource, loadLatestRecord, type Plan } from "@burstci/core";
+import { callProbeOf, instrumentSource, loadLatestRecord, type Plan } from "@burstci/core";
 
 export type CalledFunctions = Record<string, number[]>;
 
@@ -19,10 +19,9 @@ const calledFunctions = ({ callsList }: { callsList: CalledFunctions[] }) =>
 const functionLines = ({ filePath, indices }: { filePath: string; indices: number[] }) => {
   const { code } = instrumentSource({ filePath, source: fs.readFileSync(filePath, "utf8") });
   return {
-    lines: indices.map((index) => {
-      const probe = `${CALL_PROBE_NAME}?.(${JSON.stringify(filePath)},${index})`;
-      return code.slice(0, code.indexOf(probe)).split("\n").length;
-    }),
+    lines: indices.map(
+      (index) => code.slice(0, code.indexOf(callProbeOf({ filePath, index }))).split("\n").length,
+    ),
   };
 };
 
