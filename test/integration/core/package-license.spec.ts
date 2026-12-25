@@ -12,7 +12,7 @@ describe("published packages", () => {
   const packs = fs.mkdtempSync(path.join(os.tmpdir(), "burstci-license-"));
   afterAll(() => fs.rmSync(packs, { recursive: true, force: true }));
 
-  test.each(PACKAGES)("%s declares and ships the repository license", (packageName) => {
+  test.each(PACKAGES)("%s declares its repository and ships the license", (packageName) => {
     const destination = path.join(packs, packageName);
     fs.mkdirSync(destination);
     execFileSync("pnpm", ["pack", "--pack-destination", destination], {
@@ -23,7 +23,13 @@ describe("published packages", () => {
     execFileSync("tar", ["-xzf", tarball], { cwd: destination });
     const read = ({ file }: { file: string }) =>
       fs.readFileSync(path.join(destination, "package", file), "utf8");
-    expect(JSON.parse(read({ file: "package.json" })).license).toBe("MIT");
+    const manifest = JSON.parse(read({ file: "package.json" }));
+    expect(manifest.license).toBe("MIT");
+    expect(manifest.repository).toEqual({
+      type: "git",
+      url: "git+https://github.com/burstci/burstci.git",
+      directory: `packages/${packageName}`,
+    });
     expect(read({ file: "LICENSE" })).toBe(ROOT_LICENSE);
   });
 });
