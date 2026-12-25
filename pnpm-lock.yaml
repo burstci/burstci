@@ -39,7 +39,7 @@ importers:
         specifier: workspace:*
         version: link:../core
       zod:
-        specifier: 4.6.7
+        specifier: ^4.0.0
         version: 4.6.7
     devDependencies:
       '@types/bun':
@@ -49,10 +49,10 @@ importers:
   packages/core:
     dependencies:
       oxc-parser:
-        specifier: 0.161.0
+        specifier: '>=0.110.0 <=0.164.0'
         version: 0.161.0
       zod:
-        specifier: 4.6.7
+        specifier: ^4.0.0
         version: 4.6.7
 
   packages/jest:
@@ -64,7 +64,7 @@ importers:
         specifier: '>=27'
         version: 30.5.2(@types/node@22.20.7)(supports-color@8.1.1)
       zod:
-        specifier: 4.6.7
+        specifier: ^4.0.0
         version: 4.6.7
 
   packages/playwright:
@@ -76,7 +76,7 @@ importers:
         specifier: '>=1.40'
         version: 1.65.2
       zod:
-        specifier: 4.6.7
+        specifier: ^4.0.0
         version: 4.6.7
     devDependencies:
       '@playwright/test':
@@ -95,7 +95,7 @@ importers:
         specifier: '>=3.1.0'
         version: 5.1.2(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@22.20.7))
       zod:
-        specifier: 4.6.7
+        specifier: ^4.0.0
         version: 4.6.7
 
 packages:

@@ -17,8 +17,8 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "oxc-parser": "0.161.0",
-    "zod": "4.6.7"
+    "oxc-parser": ">=0.110.0 <=0.164.0",
+    "zod": "^4.0.0"
   },
   "engines": {
     "node": ">=22.12"
