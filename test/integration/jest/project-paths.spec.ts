@@ -21,6 +21,12 @@ const JEST_VERSIONS: {
   selectedTests: string[];
 }[] = [
   {
+    version: "29.7.0",
+    node: "current",
+    recordedLine: "recorded dependencies of 3 test files",
+    selectedTests: ["packages/beta/beta.test.js", "packages/gamma/gamma.test.js"],
+  },
+  {
     version: "30.2.0",
     node: "current",
     recordedLine: "recorded dependencies of 3 test files",

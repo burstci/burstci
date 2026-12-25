@@ -105,6 +105,9 @@ jobs:
             tool: jest
             tests: 27.5.1
             oldest-node: true
+          - name: jest 29.7.0
+            tool: jest
+            tests: 29.7.0
           - name: jest 30.2.0
             tool: jest
             tests: 30.2.0
