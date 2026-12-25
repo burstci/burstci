@@ -46,7 +46,7 @@ A missing or unknown `mode` runs every test and prints why.
 
 ## GitHub Actions
 
-Add [burstci/setup](https://github.com/burstci/setup) before the step that runs your tests, so records are kept in the GitHub Actions cache.
+Add [burstci/setup](https://github.com/burstci/setup) after `actions/checkout` and before the step that runs your tests, so records are kept in the GitHub Actions cache.
 It only saves and restores the records; which tests run is decided by the `mode` in your config.
 
 ```yaml
