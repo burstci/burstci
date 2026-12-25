@@ -32,29 +32,28 @@ Every plugin takes a required `mode`:
 - `"all"` runs every test and records what each one read.
 - `"select"` runs only the tests affected by the change since the record.
 
-burstci reads no environment variable to decide it, so write the rule in your config, for example:
+You decide it in your config, and any condition works. For example, to run every test on the main branch and only the affected ones everywhere else (pull requests, merge queues, your machine):
 
 ```ts
-burstci({ mode: process.env.XXX === "all" ? "all" : "select" });
+const mode = process.env.GITHUB_REF_NAME === "main" ? "all" : "select";
+
+burstci({ mode });
 ```
 
-The variable name is up to you; burstci does not read it.
+`GITHUB_REF_NAME` is set by GitHub Actions; replace `main` if your default branch has another name.
 
-A missing or unknown value runs every test and prints why.
+A missing or unknown `mode` runs every test and prints why.
 
 ## GitHub Actions
 
 Add [burstci/setup](https://github.com/burstci/setup) before the step that runs your tests, so records are kept in the GitHub Actions cache.
-Its `mode` output is `select` on pull requests and merge queues and `all` otherwise; pass it to your tests under a name your config reads.
+It only saves and restores the records; which tests run is decided by the `mode` in your config.
 
 ```yaml
 steps:
   - uses: actions/checkout@v7
-  - id: burstci
-    uses: burstci/setup@v1
+  - uses: burstci/setup@v1
   - run: npm test
-    env:
-      XXX: ${{ steps.burstci.outputs.mode }}
 ```
 
 ## Selection report

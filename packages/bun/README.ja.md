@@ -18,7 +18,9 @@ bun 1.2.22〜1.4 に対応しています。
 // burstci.ts
 import burstci from "@burstci/bun";
 
-await burstci({ mode: process.env.XXX === "all" ? "all" : "select" });
+const mode = process.env.GITHUB_REF_NAME === "main" ? "all" : "select";
+
+await burstci({ mode });
 ```
 
 ```toml
@@ -28,9 +30,10 @@ preload = ["./burstci.ts"]
 ```
 
 `mode` は必須です。それぞれの値の意味は [モード](../../README.ja.md#モード) を見てください。
+この例は main ブランチでは全部、それ以外では関係するテストだけを流します。条件は自由に決められます。
 
 `bun test` はいつも通りのままです。
-GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `XXX` に渡します。変数名は自由です (burstci は読みません)。
+GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足します。
 
 ## 絞り込み
 
