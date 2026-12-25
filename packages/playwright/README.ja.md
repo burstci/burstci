@@ -1,5 +1,7 @@
 # @burstci/playwright
 
+**公式サイト: [burstci.com](https://burstci.com)**
+
 [English](README.md) | 日本語
 
 Playwright の設定を包んで、変更に関係するテストファイルだけを流します。しくみは [burstci の README](../../README.ja.md) にあります。

@@ -1,5 +1,7 @@
 # @burstci/core
 
+**Website: [burstci.com](https://burstci.com)**
+
 English | [日本語](README.ja.md)
 
 The recorder, selection, and record store shared by the burstci plugins.

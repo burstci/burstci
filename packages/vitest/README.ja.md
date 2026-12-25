@@ -1,5 +1,7 @@
 # @burstci/vitest
 
+**公式サイト: [burstci.com](https://burstci.com)**
+
 [English](README.md) | 日本語
 
 変更に関係するテストだけを流す Vitest のプラグインです。しくみは [burstci の README](../../README.ja.md) にあります。
