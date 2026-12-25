@@ -2,6 +2,7 @@ import type { NodeVersion, Workspace } from "../../../helpers/workspace";
 
 export const VITEST_VERSIONS: { version: string; node: NodeVersion }[] = [
   { version: "3.1.0", node: "oldest" },
+  { version: "4.1.12", node: "current" },
   { version: "5.1.2", node: "current" },
 ];
 
