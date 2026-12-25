@@ -18,7 +18,7 @@ bun 1.2.22〜1.4 に対応しています。
 // burstci.ts
 import burstci from "@burstci/bun";
 
-const mode = process.env.GITHUB_REF_NAME === "main" ? "all" : "select";
+const mode = process.env.TEST_MODE === "all" ? "all" : "select";
 
 await burstci({ mode });
 ```
@@ -30,10 +30,10 @@ preload = ["./burstci.ts"]
 ```
 
 `mode` は必須です。それぞれの値の意味は [モード](../../README.ja.md#モード) を見てください。
-この例は main ブランチでは全部、それ以外では関係するテストだけを流します。条件は自由に決められます。
+この例は `TEST_MODE` が `all` なら全部、それ以外なら関係するテストだけを流します。変数名は自由です。
 
 `bun test` はいつも通りのままです。
-GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足します。
+GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、[GitHub Actions](../../README.ja.md#github-actions) の例のように workflow で `TEST_MODE` を渡します。
 
 ## 絞り込み
 

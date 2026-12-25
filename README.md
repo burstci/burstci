@@ -32,16 +32,15 @@ Every plugin takes a required `mode`:
 - `"all"` runs every test and records what each one read.
 - `"select"` runs only the tests affected by the change since the record.
 
-You decide it in your config, and any condition works. For example, to run every test on the main branch and only the affected ones everywhere else (pull requests, merge queues, your machine):
+Pass it in from outside, for example through an environment variable that your [workflow](#github-actions) sets:
 
 ```ts
-const mode = process.env.GITHUB_REF_NAME === "main" ? "all" : "select";
+const mode = process.env.TEST_MODE === "all" ? "all" : "select";
 
 burstci({ mode });
 ```
 
-`GITHUB_REF_NAME` is set by GitHub Actions; replace `main` if your default branch has another name.
-On `pull_request_target` it holds the base branch, so pull requests into `main` run every test there.
+The variable name is up to you. Without it, as on your machine, this example runs only the affected tests.
 
 A missing or unknown `mode` runs every test and prints why.
 
@@ -55,7 +54,13 @@ steps:
   - uses: actions/checkout@v7
   - uses: burstci/setup@v1
   - run: npm test
+    env:
+      TEST_MODE: ${{ github.ref_name == 'main' && 'all' || 'select' }}
 ```
+
+The workflow decides the value: here `main` runs every test, and everything else (pull requests, merge queues) runs only the affected ones.
+The variable name and the condition are up to you; replace `main` if your default branch has another name.
+On `pull_request_target`, `github.ref_name` is the base branch, so pull requests into `main` run every test there.
 
 ## Selection report
 

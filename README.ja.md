@@ -32,16 +32,15 @@ CLI を包むのではなくテストツールのプラグインなので、設�
 - `"all"` は全部のテストを流し、それぞれが読んだ物を記録します。
 - `"select"` は記録の後の変更に関係するテストだけを流します。
 
-どちらにするかは設定に書き、条件は自由に決められます。たとえば main ブランチでは全部、それ以外 (PR・merge queue・手元) では関係するテストだけを流すなら、こう書きます。
+値は外から渡します。たとえば [workflow](#github-actions) で入れた環境変数を受け取ります。
 
 ```ts
-const mode = process.env.GITHUB_REF_NAME === "main" ? "all" : "select";
+const mode = process.env.TEST_MODE === "all" ? "all" : "select";
 
 burstci({ mode });
 ```
 
-`GITHUB_REF_NAME` は GitHub Actions が入れる値です。既定のブランチが別の名前なら `main` を置き換えます。
-`pull_request_target` では PR の取り込み先のブランチ名が入るので、main 向けの PR でも全部のテストを流します。
+変数名は自由です。手元のように変数が無い時、この例は関係するテストだけを流します。
 
 `mode` が無い・違う値の時は、全部のテストを流して理由を表示します。
 
@@ -55,7 +54,13 @@ steps:
   - uses: actions/checkout@v7
   - uses: burstci/setup@v1
   - run: npm test
+    env:
+      TEST_MODE: ${{ github.ref_name == 'main' && 'all' || 'select' }}
 ```
+
+どちらの値にするかは workflow が決めます。この例では main なら全部、それ以外 (PR・merge queue) なら関係するテストだけを流します。
+変数名も条件も自由です。既定のブランチが別の名前なら `main` を置き換えます。
+`pull_request_target` では `github.ref_name` に PR の取り込み先のブランチ名が入るので、main 向けの PR でも全部のテストを流します。
 
 ## 選んだ理由の記録
 

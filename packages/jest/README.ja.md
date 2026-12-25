@@ -16,7 +16,7 @@ Jest 27〜30、Node 22.12 以降に対応しています。それより古い Je
 
 ```js
 // jest.config.js
-const mode = process.env.GITHUB_REF_NAME === "main" ? "all" : "select";
+const mode = process.env.TEST_MODE === "all" ? "all" : "select";
 
 module.exports = require("@burstci/jest")(
   {
@@ -27,14 +27,14 @@ module.exports = require("@burstci/jest")(
 ```
 
 `mode` は必須です。それぞれの値の意味は [モード](../../README.ja.md#モード) を見てください。
-この例は main ブランチでは全部、それ以外では関係するテストだけを流します。条件は自由に決められます。
+この例は `TEST_MODE` が `all` なら全部、それ以外なら関係するテストだけを流します。変数名は自由です。
 
 設定を返す関数も渡せます: `require("@burstci/jest")(async () => ({ ... }), { mode })`。
 `jest` はいつも通りのままです。
 `projects` を使う時も、その中に書いた project に効き、Jest 29.3 以上ならパスや glob で書いた project (`"<rootDir>/packages/*"` など) にも効きます。
 独自の `transform` があるファイルを変換する時に読んだファイル (変換が起動したプロセスが読んだ物も含む) は、Jest がメモリ上の変換結果を使い回した時も、その変換後のファイルを読み込んだ全テストの依存として記録します。
 記録する時は、Jest が前回の実行でキャッシュした変換結果を使わないので、これらの変換をもう一度実行します。
-GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足します。
+GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、[GitHub Actions](../../README.ja.md#github-actions) の例のように workflow で `TEST_MODE` を渡します。
 
 ## 分かっている制約
 

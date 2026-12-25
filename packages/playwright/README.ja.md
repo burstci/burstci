@@ -20,7 +20,7 @@ Playwright 1.40〜1.65、Node 22.12 以降に対応しています。
 const { defineConfig } = require("@playwright/test");
 const burstci = require("@burstci/playwright");
 
-const mode = process.env.GITHUB_REF_NAME === "main" ? "all" : "select";
+const mode = process.env.TEST_MODE === "all" ? "all" : "select";
 
 module.exports = burstci(
   defineConfig({
@@ -31,10 +31,10 @@ module.exports = burstci(
 ```
 
 `mode` は必須です。それぞれの値の意味は [モード](../../README.ja.md#モード) を見てください。
-この例は main ブランチでは全部、それ以外では関係するテストだけを流します。条件は自由に決められます。
+この例は `TEST_MODE` が `all` なら全部、それ以外なら関係するテストだけを流します。変数名は自由です。
 
 `playwright test` はいつも通りのままです。
-GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足します。
+GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、[GitHub Actions](../../README.ja.md#github-actions) の例のように workflow で `TEST_MODE` を渡します。
 
 ## 何を記録するか
 
