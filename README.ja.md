@@ -51,9 +51,10 @@ burstci({ mode });
 
 ```yaml
 steps:
-  - uses: actions/checkout@v7
+  ...
   - uses: burstci/setup@v1
-  - run: npm test
+  ...
+  - run: npx vitest run
     env:
       TEST_MODE: ${{ github.ref_name == 'main' && 'all' || 'select' }}
 ```
