@@ -2,7 +2,9 @@ name: Publish
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["packages/*/CHANGELOG.md"]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -11,35 +13,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ci:
+    name: CI
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   pack:
     name: Pack
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      actions: read # find the CI run of the commit
       contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       MISE_DISABLE_TOOLS: bun,gitleaks,zizmor
     steps:
-      - name: Check that CI passed for this commit on main
-        run: |
-          passed=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
-            -f branch=main -f event=push -f head_sha="$GITHUB_SHA" -f status=success --jq .total_count)
-          [ "$passed" -gt 0 ] || { echo "No successful CI run on main for $GITHUB_SHA"; exit 1; }
-        env:
-          GH_TOKEN: ${{ github.token }}
-
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Check that every package has the version of the tag
+      - name: Read the version every package shares
+        id: version
         run: |
-          for manifest in packages/*/package.json; do
-            version=$(jq -r .version "$manifest")
-            [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "$manifest: expected $GITHUB_REF_NAME, got v$version"; exit 1; }
-          done
+          versions=$(jq -r .version packages/*/package.json | sort -u)
+          [ "$(wc -l <<< "$versions")" -eq 1 ] || { echo "The packages have different versions: $versions"; exit 1; }
+          echo "version=$versions" >> "$GITHUB_OUTPUT"
 
       - uses: $/.github/actions/setup
         with:
@@ -83,13 +85,14 @@ jobs:
       - name: Publish core before the plugins that depend on it
         run: |
           shopt -s extglob
-          version="${GITHUB_REF_NAME#v}"
-          for tarball in ./packs/burstci-core-"$version".tgz ./packs/burstci-!(core)-"$version".tgz; do
+          for tarball in ./packs/burstci-core-"$VERSION".tgz ./packs/burstci-!(core)-"$VERSION".tgz; do
             name="${tarball#./packs/burstci-}"
-            name="${name%-"$version".tgz}"
-            if npm view "@burstci/$name@$version" version 2>/dev/null | grep -q .; then
-              echo "@burstci/$name@$version is already published"
+            name="${name%-"$VERSION".tgz}"
+            if npm view "@burstci/$name@$VERSION" version 2>/dev/null | grep -q .; then
+              echo "@burstci/$name@$VERSION is already published"
               continue
             fi
             npm publish "$tarball"
           done
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}

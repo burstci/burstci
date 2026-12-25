@@ -58,8 +58,11 @@
 
 ## Releases
 
-- Every package has the same version, set in one pull request, because the plugins depend on the exact version of core.
-- A tag `v<version>` on a commit of main whose CI passed starts `.github/workflows/publish.yml`, which publishes to npm through trusted publishing.
+- A pull request that changes what a published package does adds a changeset with `pnpm changeset`, whose text becomes the changelog.
+- A fix is `patch` and a new feature is `minor`. Until 1.0.0, a change that breaks existing use is also `minor`.
+- Every package has the same version (`fixed` in `.changeset/config.json`), because the plugins depend on the exact version of core.
+- `pnpm changeset version` turns the changesets into versions and changelogs. Merging that pull request into main starts `.github/workflows/publish.yml`, which runs CI and publishes to npm through trusted publishing. To publish after a failed release was fixed, run it by hand on main.
+- After the publish, tag the commit `v<version>` and create the GitHub release from the changelog.
 - npm trusts that workflow file name, the `release` environment, and the repository in each `package.json`, so change them on npm first.
 - A new package needs its first version published by hand, because npm only trusts a workflow for a package that exists.
 
