@@ -1,6 +1,7 @@
 {
   "name": "@burstci/vitest",
   "version": "0.0.0",
+  "license": "MIT",
   "description": "Vitest plugin that runs only the tests related to your changes (one line in the config)",
   "type": "module",
   "exports": {
