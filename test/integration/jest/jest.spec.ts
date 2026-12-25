@@ -9,6 +9,8 @@ import {
 
 const JEST_VERSIONS: { version: string; node: NodeVersion }[] = [
   { version: "27.5.1", node: "oldest" },
+  { version: "28.1.3", node: "current" },
+  { version: "29.7.0", node: "current" },
   { version: "30.2.0", node: "current" },
 ];
 const ALL = ["test/a.test.js", "test/async.test.js", "test/b.test.js", "test/c.test.js"];

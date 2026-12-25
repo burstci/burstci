@@ -3,6 +3,8 @@ import { createWorkspace, installBurstci, type NodeVersion } from "../../helpers
 
 const JEST_VERSIONS: { version: string; node: NodeVersion; runtimeOption: string }[] = [
   { version: "27.5.1", node: "oldest", runtimeOption: "moduleLoader" },
+  { version: "28.1.3", node: "current", runtimeOption: "runtime" },
+  { version: "29.7.0", node: "current", runtimeOption: "runtime" },
   { version: "30.2.0", node: "current", runtimeOption: "runtime" },
 ];
 const TEST_RESULT = /(?:PASS|FAIL) (test\/[a-z]+\.test\.js)/g;

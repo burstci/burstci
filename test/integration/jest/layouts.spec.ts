@@ -8,6 +8,8 @@ import {
 
 const JEST_VERSIONS: { version: string; node: NodeVersion; recordedWithPathProject: number }[] = [
   { version: "27.5.1", node: "oldest", recordedWithPathProject: 1 },
+  { version: "28.1.3", node: "current", recordedWithPathProject: 1 },
+  { version: "29.7.0", node: "current", recordedWithPathProject: 2 },
   { version: "30.2.0", node: "current", recordedWithPathProject: 2 },
 ];
 const TEST_RESULT = /(?:PASS|FAIL) .*?(test\/[a-z]+\.test\.js)/g;

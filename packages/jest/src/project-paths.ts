@@ -16,9 +16,8 @@ const jestConfigModuleSchema = z.looseObject({
   replaceRootDirInPath: functionSchema<(rootDir: string, filePath: string) => string>(),
   constants: z.looseObject({ JEST_CONFIG_EXT_ORDER: z.array(z.string()) }),
 });
-const globModuleSchema = z.looseObject({
-  sync: functionSchema<(pattern: string, options: { windowsPathsNoEscape: boolean }) => string[]>(),
-});
+const globSyncSchema =
+  functionSchema<(pattern: string, options: { windowsPathsNoEscape: boolean }) => string[]>();
 const initialOptionsSchema = z.looseObject({
   config: jestConfigSchema.optional().catch(undefined),
   configPath: z.string().nullable(),
@@ -58,7 +57,7 @@ const expandProjects = async ({
   const { jestConfig, requireFromJestConfig } = loadJestConfigModule({ coreFile });
   const { readInitialOptions } = jestConfig;
   if (readInitialOptions === undefined) return { projects };
-  const { sync } = globModuleSchema.parse(requireFromJestConfig("glob"));
+  const sync = globSyncSchema.parse(requireFromJestConfig("glob").sync);
   const loadProject = async ({ file }: { file: string }): Promise<LoadedProject> => {
     const { config, configPath } = initialOptionsSchema.parse(await readInitialOptions(file));
     return { entry: config ?? file, configPath };

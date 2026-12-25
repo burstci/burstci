@@ -4,6 +4,8 @@ import { transformsFixture } from "./helpers/transforms-fixture";
 
 const JEST_VERSIONS: { version: string; node: NodeVersion; esm: boolean }[] = [
   { version: "27.5.1", node: "oldest", esm: false },
+  { version: "28.1.3", node: "current", esm: false },
+  { version: "29.7.0", node: "current", esm: true },
   { version: "30.2.0", node: "current", esm: true },
 ];
 const TEST_RESULT = /(?:PASS|FAIL) .*?(test\/(?:esm\/)?[a-z]+\.test\.m?js)/g;
