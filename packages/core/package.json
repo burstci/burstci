@@ -1,6 +1,7 @@
 {
   "name": "@burstci/core",
   "version": "0.0.0",
+  "license": "MIT",
   "description": "Shared core of burstci: records runtime dependencies, selects tests and stores records",
   "type": "module",
   "exports": {

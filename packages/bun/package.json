@@ -1,6 +1,7 @@
 {
   "name": "@burstci/bun",
   "version": "0.0.0",
+  "license": "MIT",
   "description": "bun test integration: call it from a bunfig.toml preload to run only the tests related to your changes",
   "type": "module",
   "exports": {
