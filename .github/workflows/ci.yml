@@ -98,6 +98,9 @@ jobs:
             tool: vitest
             tests: 3.1.0
             oldest-node: true
+          - name: vitest 4.1.12
+            tool: vitest
+            tests: 4.1.12
           - name: vitest 5.1.2
             tool: vitest
             tests: 5.1.2
