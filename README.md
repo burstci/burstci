@@ -41,6 +41,7 @@ burstci({ mode });
 ```
 
 `GITHUB_REF_NAME` is set by GitHub Actions; replace `main` if your default branch has another name.
+On `pull_request_target` it holds the base branch, so pull requests into `main` run every test there.
 
 A missing or unknown `mode` runs every test and prints why.
 

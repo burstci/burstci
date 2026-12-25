@@ -41,6 +41,7 @@ burstci({ mode });
 ```
 
 `GITHUB_REF_NAME` は GitHub Actions が入れる値です。既定のブランチが別の名前なら `main` を置き換えます。
+`pull_request_target` では PR の取り込み先のブランチ名が入るので、main 向けの PR でも全部のテストを流します。
 
 `mode` が無い・違う値の時は、全部のテストを流して理由を表示します。
 
