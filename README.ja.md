@@ -58,9 +58,8 @@ steps:
       TEST_MODE: ${{ github.ref_name == 'main' && 'all' || 'select' }}
 ```
 
-どちらの値にするかは workflow が決めます。この例では main なら全部、それ以外 (PR・merge queue) なら関係するテストだけを流します。
+どちらの値にするかは workflow が決めます。この例では main なら全部、それ以外 (PR・merge queue・他のブランチ・タグ) なら関係するテストだけを流します。
 変数名も条件も自由です。既定のブランチが別の名前なら `main` を置き換えます。
-`pull_request_target` では `github.ref_name` に PR の取り込み先のブランチ名が入るので、main 向けの PR でも全部のテストを流します。
 
 ## 選んだ理由の記録
 

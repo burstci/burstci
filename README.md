@@ -58,9 +58,8 @@ steps:
       TEST_MODE: ${{ github.ref_name == 'main' && 'all' || 'select' }}
 ```
 
-The workflow decides the value: here `main` runs every test, and everything else (pull requests, merge queues) runs only the affected ones.
+The workflow decides the value: here `main` runs every test, and everything else (pull requests, merge queues, other branches, tags) runs only the affected ones.
 The variable name and the condition are up to you; replace `main` if your default branch has another name.
-On `pull_request_target`, `github.ref_name` is the base branch, so pull requests into `main` run every test there.
 
 ## Selection report
 
