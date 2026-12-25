@@ -46,14 +46,15 @@ burstci({ mode });
 
 ## GitHub Actions
 
-テストを流す step の前に [burstci/setup](https://github.com/burstci/setup) を足すと、記録が GitHub Actions のキャッシュに残ります。
+`actions/checkout` の後、テストを流す step の前に [burstci/setup](https://github.com/burstci/setup) を足すと、記録が GitHub Actions のキャッシュに残ります。
 この action がするのは記録の保存と復元だけで、どのテストを流すかは設定の `mode` で決まります。
 
 ```yaml
 steps:
-  - uses: actions/checkout@v7
+  ...
   - uses: burstci/setup@v1
-  - run: npm test
+  ...
+  - run: npx vitest run
     env:
       TEST_MODE: ${{ github.ref_name == 'main' && 'all' || 'select' }}
 ```
