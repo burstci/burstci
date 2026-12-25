@@ -15,13 +15,13 @@
     "schema:write": "pnpm run build && node packages/core/scripts/write-schema.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.11",
     "@changesets/cli": "3.2.0",
     "@types/node": "22.20.7",
     "@vitest/coverage-v8": "5.1.2",
     "husky": "9.1.7",
-    "tsdown": "0.23.8",
-    "typescript": "7.0.2",
+    "tsdown": "0.23.10",
+    "typescript": "7.1.2",
     "vitest": "5.1.2",
     "zod": "4.6.7"
   }
