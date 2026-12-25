@@ -29,6 +29,7 @@
 - pnpm is the package manager and Node the runtime, so contributors need bun only for the bun integration tests.
 - `.mise.toml` pins tool versions.
 - Versions are pinned without `^` or `~` (`saveExact` in `pnpm-workspace.yaml`).
+- The `dependencies` of published packages are ranges instead, from the oldest version the integration tests pass with to the newest tested one, so projects that only install mature releases can still install burstci.
 - New dependency versions wait 7 days before use (`minimumReleaseAge`, dependabot cooldown), to keep freshly published malicious versions out.
 - GitHub Actions are pinned by commit SHA with the version in a trailing comment, because tags can be moved.
 - Fix dependency bugs with `pnpm patch` under `patches/`, because edits inside `node_modules` are lost on install.
