@@ -32,30 +32,34 @@ CLI を包むのではなくテストツールのプラグインなので、設�
 - `"all"` は全部のテストを流し、それぞれが読んだ物を記録します。
 - `"select"` は記録の後の変更に関係するテストだけを流します。
 
-burstci はこれを環境変数から決めないので、決め方を設定に書きます。例:
+値は外から渡します。たとえば [workflow](#github-actions) で入れた環境変数を受け取ります。
 
 ```ts
-burstci({ mode: process.env.XXX === "all" ? "all" : "select" });
+const mode = process.env.TEST_MODE === "all" ? "all" : "select";
+
+burstci({ mode });
 ```
 
-変数名は自由です (burstci は読みません)。
+変数名は自由です。手元のように変数が無い時、この例は関係するテストだけを流します。
 
-値が無い・違う時は、全部のテストを流して理由を表示します。
+`mode` が無い・違う値の時は、全部のテストを流して理由を表示します。
 
 ## GitHub Actions
 
 テストを流す step の前に [burstci/setup](https://github.com/burstci/setup) を足すと、記録が GitHub Actions のキャッシュに残ります。
-output の `mode` は PR と merge queue で `select`、それ以外で `all` です。設定が読む名前でテストに渡します。
+この action がするのは記録の保存と復元だけで、どのテストを流すかは設定の `mode` で決まります。
 
 ```yaml
 steps:
   - uses: actions/checkout@v7
-  - id: burstci
-    uses: burstci/setup@v1
+  - uses: burstci/setup@v1
   - run: npm test
     env:
-      XXX: ${{ steps.burstci.outputs.mode }}
+      TEST_MODE: ${{ github.ref_name == 'main' && 'all' || 'select' }}
 ```
+
+どちらの値にするかは workflow が決めます。この例では main なら全部、それ以外 (PR・merge queue・他のブランチ・タグ) なら関係するテストだけを流します。
+変数名も条件も自由です。既定のブランチが別の名前なら `main` を置き換えます。
 
 ## 選んだ理由の記録
 

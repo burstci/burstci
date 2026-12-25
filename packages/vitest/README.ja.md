@@ -19,17 +19,20 @@ Vitest 3.1〜5、Node 22.12 以降に対応しています。
 import burstci from "@burstci/vitest";
 import { defineConfig } from "vitest/config";
 
+const mode = process.env.TEST_MODE === "all" ? "all" : "select";
+
 export default defineConfig({
-  plugins: [burstci({ mode: process.env.XXX === "all" ? "all" : "select" })],
+  plugins: [burstci({ mode })],
 });
 ```
 
 `mode` は必須です。それぞれの値の意味は [モード](../../README.ja.md#モード) を見てください。
+この例は `TEST_MODE` が `all` なら全部、それ以外なら関係するテストだけを流します。変数名は自由です。
 `vitest run` はいつも通りのままです。
 `vitest.config.cjs` のような CommonJS の設定では `const burstci = require("@burstci/vitest")` で読み込めます。
 `test.projects` を使う時も、ルートの設定に入れたプラグインがその中に書いた project にも効きます。
 設定ファイルだけの project はプラグインが Vitest の reporter に足す reporter で記録とテストの絞り込みをするため、そうした project で CLI に `--reporter` を渡すと記録を残さず、その project のテストを全部流します。reporter は設定の `reporters` で指定してください。
-GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、その output の `mode` を `XXX` に渡します。変数名は自由です (burstci は読みません)。
+GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、[GitHub Actions](../../README.ja.md#github-actions) の例のように workflow で `TEST_MODE` を渡します。
 
 ## script からモードを切り替える
 

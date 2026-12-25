@@ -20,18 +20,21 @@ Supported targets are Chromium and a Node server started by `webServer`.
 const { defineConfig } = require("@playwright/test");
 const burstci = require("@burstci/playwright");
 
+const mode = process.env.TEST_MODE === "all" ? "all" : "select";
+
 module.exports = burstci(
   defineConfig({
     // your config
   }),
-  { mode: process.env.XXX === "all" ? "all" : "select" },
+  { mode },
 );
 ```
 
 `mode` is required; see [Mode](../../README.md#mode) for what each value does.
+This example runs every test when `TEST_MODE` is `all` and only the related ones otherwise; the variable name is up to you.
 
 Keep running `playwright test` as before.
-On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and pass its `mode` output to `XXX`. The variable name is up to you; burstci does not read it.
+On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and set `TEST_MODE` in the workflow as in [GitHub Actions](../../README.md#github-actions).
 
 ## What is recorded
 

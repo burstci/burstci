@@ -32,30 +32,34 @@ Every plugin takes a required `mode`:
 - `"all"` runs every test and records what each one read.
 - `"select"` runs only the tests affected by the change since the record.
 
-burstci reads no environment variable to decide it, so write the rule in your config, for example:
+Pass it in from outside, for example through an environment variable that your [workflow](#github-actions) sets:
 
 ```ts
-burstci({ mode: process.env.XXX === "all" ? "all" : "select" });
+const mode = process.env.TEST_MODE === "all" ? "all" : "select";
+
+burstci({ mode });
 ```
 
-The variable name is up to you; burstci does not read it.
+The variable name is up to you. Without it, as on your machine, this example runs only the affected tests.
 
-A missing or unknown value runs every test and prints why.
+A missing or unknown `mode` runs every test and prints why.
 
 ## GitHub Actions
 
 Add [burstci/setup](https://github.com/burstci/setup) before the step that runs your tests, so records are kept in the GitHub Actions cache.
-Its `mode` output is `select` on pull requests and merge queues and `all` otherwise; pass it to your tests under a name your config reads.
+It only saves and restores the records; which tests run is decided by the `mode` in your config.
 
 ```yaml
 steps:
   - uses: actions/checkout@v7
-  - id: burstci
-    uses: burstci/setup@v1
+  - uses: burstci/setup@v1
   - run: npm test
     env:
-      XXX: ${{ steps.burstci.outputs.mode }}
+      TEST_MODE: ${{ github.ref_name == 'main' && 'all' || 'select' }}
 ```
+
+The workflow decides the value: here `main` runs every test, and everything else (pull requests, merge queues, other branches, tags) runs only the affected ones.
+The variable name and the condition are up to you; replace `main` if your default branch has another name.
 
 ## Selection report
 
