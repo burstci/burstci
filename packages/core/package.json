@@ -1,8 +1,13 @@
 {
   "name": "@burstci/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "MIT",
   "description": "Shared core of burstci: records runtime dependencies, selects tests and stores records",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/burstci/burstci.git",
+    "directory": "packages/core"
+  },
   "type": "module",
   "exports": {
     ".": "./dist/index.js",
@@ -12,6 +17,9 @@
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p ."

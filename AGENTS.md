@@ -56,6 +56,13 @@
 - Never bypass pre-commit with `--no-verify` or `core.hooksPath`.
 - pre-commit can leave formatting changes uncommitted, so check `git status` after committing.
 
+## Releases
+
+- Every package has the same version, set in one pull request, because the plugins depend on the exact version of core.
+- A tag `v<version>` on a commit of main whose CI passed starts `.github/workflows/publish.yml`, which publishes to npm through trusted publishing.
+- npm trusts that workflow file name, the `release` environment, and the repository in each `package.json`, so change them on npm first.
+- A new package needs its first version published by hand, because npm only trusts a workflow for a package that exists.
+
 ## Design and implementation
 
 - Follow the conventions of similar existing code and past pull requests.

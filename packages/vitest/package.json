@@ -1,8 +1,13 @@
 {
   "name": "@burstci/vitest",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "MIT",
   "description": "Vitest plugin that runs only the tests related to your changes (one line in the config)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/burstci/burstci.git",
+    "directory": "packages/vitest"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -19,6 +24,9 @@
     "require.cjs",
     "require.d.cts"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p ."

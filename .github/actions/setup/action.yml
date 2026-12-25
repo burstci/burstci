@@ -1,6 +1,11 @@
 name: Setup
 description: "Setup Node and pnpm and install dependencies"
 
+inputs:
+  cache:
+    description: "Restore the tools from the cache (false for a release, so nothing from an earlier run is reused)"
+    default: "true"
+
 runs:
   using: "composite"
   steps:
@@ -8,7 +13,7 @@ runs:
       uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       with:
         install: true
-        cache: true
+        cache: ${{ inputs.cache }}
 
     - name: Install dependencies
       run: pnpm install --frozen-lockfile
