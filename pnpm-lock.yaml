@@ -66,6 +66,9 @@ importers:
       '@burstci/core':
         specifier: workspace:*
         version: link:../core
+      '@jridgewell/remapping':
+        specifier: ^2.3.5
+        version: 2.3.5
       jest:
         specifier: '>=27'
         version: 30.5.2(@types/node@22.20.7)(supports-color@8.1.1)

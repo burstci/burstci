@@ -12,11 +12,18 @@ const testResultSchema = z.object({
   perfStats: z.object({ start: z.number(), end: z.number() }),
 });
 
-const aggregatedResultSchema = z.object({ testResults: z.array(testResultSchema) });
+const aggregatedResultSchema = z.object({
+  testResults: z.array(testResultSchema),
+  wasInterrupted: z.boolean().default(false),
+});
 
-const saveRecord = ({ results }: { results: object }) => {
+const globalConfigSchema = z.looseObject({ testNamePattern: z.string().optional() });
+
+const saveRecord = ({ results, globalConfig }: { results: object; globalConfig: object }) => {
   const state = jestStateSchema.parse(readJestState().state);
-  const { testResults } = aggregatedResultSchema.parse(results);
+  const { testResults, wasInterrupted } = aggregatedResultSchema.parse(results);
+  const ranSomeTestsOfFiles =
+    wasInterrupted || Boolean(globalConfigSchema.parse(globalConfig).testNamePattern);
   const relative = (filePath: string) => path.relative(state.root, filePath);
   const { filePath, testCount, unrecordedCount } = finishRecording({
     root: state.root,
@@ -31,6 +38,9 @@ const saveRecord = ({ results }: { results: object }) => {
         result.perfStats.end - result.perfStats.start,
       ]),
     ),
+    wholeFileTests: ranSomeTestsOfFiles
+      ? testResults.map((result) => relative(result.testFilePath))
+      : [],
   });
   process.stdout.write(
     testCount === 0 && testResults.length > 0
@@ -39,9 +49,15 @@ const saveRecord = ({ results }: { results: object }) => {
   );
 };
 
-const onRunComplete = (_contexts: Set<object>, results: object) => {
-  closeOpenRuntime();
-  guarded({ label: "saving the record", run: () => saveRecord({ results }), fallback: undefined });
-};
+const createReporter = ({ args: [globalConfig] }: { args: object[] }) => ({
+  onRunComplete: (_contexts: Set<object>, results: object) => {
+    closeOpenRuntime();
+    guarded({
+      label: "saving the record",
+      run: () => saveRecord({ results, globalConfig }),
+      fallback: undefined,
+    });
+  },
+});
 
-export = constructible({ create: () => ({ onRunComplete }) });
+export = constructible({ create: createReporter });

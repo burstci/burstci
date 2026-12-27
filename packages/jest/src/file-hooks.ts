@@ -5,11 +5,13 @@ import {
   type PathValue,
   pathValueSchema,
   recordingEntry,
+  withCleanup,
   wrapMethod,
 } from "@burstci/core";
 import { z } from "zod";
+import { followStartedPrograms } from "./started-programs";
 
-type DependencyKind = "read" | "exists" | "list";
+type DependencyKind = "read" | "exists" | "list" | "module" | "command";
 type ActiveRecorder = { record: (input: { entry: string }) => void };
 
 const activeRecorders = new Set<ActiveRecorder>();
@@ -18,9 +20,24 @@ const installation: {
   toEntry?: (input: { kind: DependencyKind; value: PathValue }) => { entry?: string };
 } = { installed: false };
 
+const moduleLoads = { depth: 0 };
+
+export const readingModule = <Result>({ run }: { run: () => Result }): Result => {
+  moduleLoads.depth += 1;
+  return withCleanup({
+    run,
+    cleanup: () => {
+      moduleLoads.depth -= 1;
+    },
+  });
+};
+
 const recordAll = ({ kind, value }: { kind: DependencyKind; value: PathValue }) => {
   if (activeRecorders.size === 0 || !installation.toEntry) return;
-  const { entry } = installation.toEntry({ kind, value });
+  const { entry } = installation.toEntry({
+    kind: kind === "read" && moduleLoads.depth > 0 ? "module" : kind,
+    value,
+  });
   if (entry === undefined) return;
   activeRecorders.forEach((recorder) => {
     recorder.record({ entry });
@@ -45,7 +62,7 @@ const install = () => {
     new Proxy(OriginalScript, {
       construct: (target, args, newTarget) => {
         recordAll({
-          kind: "read",
+          kind: "module",
           value: filenameOf({ options: filenameSourceSchema.safeParse(args[1]).data }).filename,
         });
         return Reflect.construct(target, args, newTarget);
@@ -57,10 +74,11 @@ const install = () => {
     name: "compileFunction",
     before: ({ args }) =>
       recordAll({
-        kind: "read",
+        kind: "module",
         value: filenameOf({ options: filenameSourceSchema.safeParse(args[2]).data }).filename,
       }),
   });
+  followStartedPrograms({ onStart: ({ name }) => recordAll({ kind: "command", value: name }) });
   const methods: Array<[MethodName<typeof fs>, DependencyKind]> = [
     ["readFileSync", "read"],
     ["readFile", "read"],

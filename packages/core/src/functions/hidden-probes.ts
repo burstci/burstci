@@ -38,19 +38,22 @@ const probeSchema = z.custom<(filePath: string, index: number) => void>(
   (value) => typeof value === "function",
 );
 
-const recordShownFunctions = ({ text }: { text: string }) => {
-  const { data: recordCall } = probeSchema.safeParse(Reflect.get(globalThis, CALL_PROBE_NAME));
+const recordShownFunctions = ({ text, scope }: { text: string; scope: object }) => {
+  const { data: recordCall } = probeSchema.safeParse(Reflect.get(scope, CALL_PROBE_NAME));
   [...text.matchAll(PROBE_ARGUMENTS)].forEach(([, filePath, index]) => {
     recordCall?.(z.string().parse(JSON.parse(filePath)), Number(index));
   });
 };
 
-export const hideCallProbes = () => {
-  Function.prototype.toString = new Proxy(Function.prototype.toString, {
+const functionSchema = z.custom<FunctionConstructor>((value) => typeof value === "function");
+
+export const hideCallProbes = ({ scope = globalThis }: { scope?: object } = {}) => {
+  const { prototype } = functionSchema.parse(Reflect.get(scope, "Function"));
+  prototype.toString = new Proxy(prototype.toString, {
     apply: (target, thisArgument, argumentList) => {
       const text: string = Reflect.apply(target, thisArgument, argumentList);
       if (!text.includes(CALL_PROBE_NAME)) return text;
-      recordShownFunctions({ text });
+      recordShownFunctions({ text, scope });
       return stripCallProbes({ text }).text;
     },
   });

@@ -8,6 +8,7 @@ import {
   reportPlan,
 } from "@burstci/core";
 import { z } from "zod";
+import { mayMeasureCoverage } from "./coverage-option";
 import { isLoadingProjects, readProjectPaths } from "./project-paths";
 import { loadedJestRuntime, wrappedRuntime } from "./runtime-settings";
 import { type JestConfig, jestConfigSchema, jestEnvironment } from "./shared-state";
@@ -55,7 +56,12 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
     const root = path.resolve(directory, userConfig.rootDir ?? ".");
     if (!checkVersion().supported) return { ...userConfig, rootDir: root };
     const { mode: modeOption } = optionsSchema.parse(options);
-    const { plan } = createPlan({ cwd: root, projectRoot: root, modeOption });
+    const { plan } = createPlan({
+      cwd: root,
+      projectRoot: root,
+      narrowing: mayMeasureCoverage({ config: userConfig }) ? "loaded-files" : "called-functions",
+      modeOption,
+    });
     reportPlan({ plan, testTool: "jest" });
     const recording = plan.shouldRecord
       ? { ...recordingEnvironment(), ...loadedJestRuntime() }
@@ -78,7 +84,7 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
           ? {
               ...wrappedRuntime({ project, rootDir, jestRuntime: recording.jestRuntime }),
               ...wrappedTransforms({
-                transform: project.transform,
+                project,
                 rootDir,
                 recordingDirectory: recording.recordingDirectory,
               }),

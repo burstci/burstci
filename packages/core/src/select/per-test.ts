@@ -111,8 +111,11 @@ const readFileReason = ({
   filePath: string;
 }): { reason?: Reason } => {
   const tracked = context.recorded.tree.has(filePath) || context.current.tree.has(filePath);
-  if (tracked && context.changedFiles.has(filePath))
-    return changedFileReason({ context, testFile, dependencies, filePath });
+  const { reason } =
+    tracked && context.changedFiles.has(filePath)
+      ? changedFileReason({ context, testFile, dependencies, filePath })
+      : {};
+  if (reason !== undefined) return { reason };
   if (Object.hasOwn(context.record.generatedFiles, filePath)) {
     const { cause } = generatedFileChange({ context, filePath, visited: new Set() });
     return cause === undefined

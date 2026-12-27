@@ -1,10 +1,17 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { z } from "zod";
+import { configuredTransform } from "./configured-transform";
 import { resolveFromRoot } from "./resolve-from-root";
 import type { JestConfig } from "./shared-state";
 
 const TRANSFORMER_PATH = path.join(__dirname, "transformer.js");
+const TYPE_CHECKING_TRANSFORMER = /[\\/](ts-jest|jest-preset-angular)[\\/]/;
+
+type TransformEntry = NonNullable<JestConfig["transform"]>[string];
+
+const isolatedModulesSchema = z.looseObject({ isolatedModules: z.literal(true) });
 
 const transformerCopy = ({ recordingDirectory }: { recordingDirectory: string }) => {
   const directory = path.join(recordingDirectory, "transformers");
@@ -14,29 +21,52 @@ const transformerCopy = ({ recordingDirectory }: { recordingDirectory: string })
   return { filePath };
 };
 
+const checksTypes = ({
+  transformer,
+  options,
+  project,
+}: {
+  transformer: string;
+  options: object;
+  project: JestConfig;
+}): boolean =>
+  TYPE_CHECKING_TRANSFORMER.test(transformer) &&
+  ![options, project.globals?.["ts-jest"]].some(
+    (settings) => isolatedModulesSchema.safeParse(settings).success,
+  );
+
 export const wrappedTransforms = ({
-  transform,
+  project,
   rootDir,
   recordingDirectory,
 }: {
-  transform: JestConfig["transform"];
+  project: JestConfig;
   rootDir: string;
   recordingDirectory: string;
-}): { transform?: JestConfig["transform"] } =>
-  transform === undefined
-    ? {}
-    : {
-        transform: Object.fromEntries(
-          Object.entries(transform).map(([pattern, entry]) => {
-            const [name, options] = typeof entry === "string" ? [entry, {}] : entry;
-            const { resolved } = resolveFromRoot({ name, rootDir });
-            return [
-              pattern,
-              [
-                transformerCopy({ recordingDirectory }).filePath,
-                { burstciTransformer: resolved, burstciOptions: options },
-              ],
-            ];
-          }),
-        ),
-      };
+}): { transform?: JestConfig["transform"] } => {
+  const { transform, unmatchedPattern } = configuredTransform({ project, rootDir });
+  if (transform === undefined) return {};
+  const wrapped = ({ settings }: { settings: object }): TransformEntry => [
+    transformerCopy({ recordingDirectory }).filePath,
+    { ...settings },
+  ];
+  const entries = Object.entries(transform).map(([pattern, entry]) => {
+    const [name, options] = typeof entry === "string" ? [entry, {}] : entry;
+    const { resolved } = resolveFromRoot({ name, rootDir });
+    return [
+      pattern,
+      wrapped({
+        settings: {
+          burstciTransformer: resolved,
+          burstciOptions: options,
+          burstciAddsProbes: !checksTypes({ transformer: resolved, options, project }),
+        },
+      }),
+    ] as const;
+  });
+  const passThrough =
+    unmatchedPattern === undefined || Object.hasOwn(transform, unmatchedPattern)
+      ? []
+      : [[unmatchedPattern, wrapped({ settings: { burstciAddsProbes: true } })] as const];
+  return { transform: Object.fromEntries([...entries, ...passThrough]) };
+};
