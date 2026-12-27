@@ -17,8 +17,9 @@ const writeCurrentTests = () => {
     .filter(isText)
     .flatMap((text) => text.split("\n"))
     .filter((test) => !test.startsWith(TRANSFORM_TARGET_PREFIX));
+  const current = [...tests, ...activeTargets];
   coreEnvironment.write({
-    values: { BURSTCI_CURRENT_TESTS: [...tests, ...activeTargets].join("\n") },
+    values: { BURSTCI_CURRENT_TESTS: current.length > 0 ? current.join("\n") : undefined },
   });
 };
 
