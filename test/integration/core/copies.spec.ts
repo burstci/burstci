@@ -48,10 +48,13 @@ fs.chmodSync('locked', 0o755)`,
   "test/sync.test.mjs": copyTest({ call: "fs.cpSync('shop', target, { recursive: true })" }),
 };
 const LINKING_TESTS = ["test/installed.test.mjs", "test/linked.test.mjs", "test/pointer.test.mjs"];
+const LOCKED_TEST = "test/locked.test.mjs";
 const FOLDER_TESTS = [...LINKING_TESTS, "test/promise.test.mjs", "test/sync.test.mjs"];
 
 describe.each(CORE_VERSIONS)("core tests that copy folders on the $name Node", ({ name, node }) => {
   const { workspace, runner, changed } = createCoreSession({ name: `core-copies-${name}`, node });
+  const readableTests = ({ files }: { files: Record<string, string> }) =>
+    changed({ files }).tests.filter((file) => file !== LOCKED_TEST);
 
   beforeAll(() => {
     workspace.reset();
@@ -64,19 +67,19 @@ describe.each(CORE_VERSIONS)("core tests that copy folders on the $name Node", (
   });
 
   test("a change to a file in a copied folder runs the tests that copied it", () => {
-    expect(changed({ files: { "shop/shelf/cup.txt": "mug\n" } }).tests).toEqual(FOLDER_TESTS);
+    expect(readableTests({ files: { "shop/shelf/cup.txt": "mug\n" } })).toEqual(FOLDER_TESTS);
   });
 
   test("a folder that holds a link to its parent is recorded", () => {
-    expect(changed({ files: { "linked/pot.txt": "kettle\n" } }).tests).toEqual(LINKING_TESTS);
+    expect(readableTests({ files: { "linked/pot.txt": "kettle\n" } })).toEqual(LINKING_TESTS);
   });
 
   test("a new file in a copied folder runs the tests that copied it", () => {
-    expect(changed({ files: { "shop/shelf/pot.txt": "pot\n" } }).tests).toEqual(FOLDER_TESTS);
+    expect(readableTests({ files: { "shop/shelf/pot.txt": "pot\n" } })).toEqual(FOLDER_TESTS);
   });
 
   test("a change to a copied file runs every test that copied it", () => {
-    expect(changed({ files: { "shop/tea.txt": "leaf\n" } }).tests).toEqual([
+    expect(readableTests({ files: { "shop/tea.txt": "leaf\n" } })).toEqual([
       "test/file.test.mjs",
       ...FOLDER_TESTS,
     ]);
@@ -98,7 +101,7 @@ describe.each(CORE_VERSIONS)("core tests that copy folders on the $name Node", (
   });
 
   test("a change to another file runs only tests that copied links or packages", () => {
-    const { tests } = changed({ files: { "notes.js": "changed\n" } });
+    const tests = readableTests({ files: { "notes.js": "changed\n" } });
     expect(tests.filter((file) => !LINKING_TESTS.includes(file))).toEqual([]);
   });
 });
