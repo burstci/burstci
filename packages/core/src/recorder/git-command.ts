@@ -3,7 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { coreEnvironment } from "../environment";
 import { attempt } from "../failure";
-import { enclosingRepository, isWithin, realPathOf, startsNothing } from "./git-repository";
+import {
+  enclosingRepository,
+  isWithin,
+  mayRunOthers,
+  realPathOf,
+  startsNothing,
+} from "./git-repository";
 import { readsOnlyNamedFiles } from "./opaque-command";
 import { SUBSTITUTED } from "./shell-command";
 
@@ -23,8 +29,10 @@ const FOLLOWED_COMMANDS = new Set([
   "ls-files",
   "ls-remote",
   "ls-tree",
+  "merge",
   "merge-base",
   "mv",
+  "pull",
   "push",
   "remote",
   "reset",
@@ -39,11 +47,11 @@ const FOLLOWED_COMMANDS = new Set([
   "tag",
 ]);
 const UNFOLLOWED_WORDS =
-  /^--(?:upload-pack|receive-pack|exec|template|config|config-env|ext-diff|textconv|filters|separate-git-dir|reference|recurse-submodules|edit)\b|^ext::|[$`~]|^\d*<|^-[a-z]*[ce](?:$|\W)/;
+  /^--(?:upload-pack|receive-pack|exec|template|config|config-env|ext-diff|textconv|filters|separate-git-dir|reference|recurse-submodules|strategy|edit)\b|^ext::|[$`~]|^\d*<|^-[a-z]*[ce](?:$|\W)/;
+const CHOSEN_STRATEGY = /^-s/;
+const MERGING_COMMANDS = new Set(["merge", "pull"]);
 const PLAIN_VARIABLES =
   /^GIT_(?:(?:AUTHOR|COMMITTER)_(?:NAME|EMAIL|DATE)|TERMINAL_PROMPT|OPTIONAL_LOCKS|CONFIG_(?:NOSYSTEM|GLOBAL|SYSTEM|COUNT|KEY_\d+|VALUE_\d+)|SSL_\w+|DEFAULT_HASH|CEILING_DIRECTORIES|MERGE_AUTOEDIT|EDITOR|PAGER|ASKPASS)$/;
-const RUNNING_SETTINGS =
-  /^(?:alias|filter|include|includeif|diff|merge|gpg|difftool|mergetool|uploadpack)\.|hookspath|command|fsmonitor|pager|template|worktree/i;
 const VARIABLES_GIT_READS = /^(?:GIT_.*|HOME|XDG_CONFIG_HOME|EDITOR|VISUAL|PAGER)$/;
 
 const { BURSTCI_REPOSITORY_ROOT: inheritedRoot } = coreEnvironment.read().values;
@@ -64,7 +72,7 @@ const keepsToItself = ({
       ([name, value = ""]) =>
         !value.includes(root) &&
         (!name.startsWith("GIT_") || PLAIN_VARIABLES.test(name)) &&
-        !(name.startsWith("GIT_CONFIG_KEY_") && RUNNING_SETTINGS.test(value)),
+        !(name.startsWith("GIT_CONFIG_KEY_") && mayRunOthers({ settings: value })),
     );
 
 const pathIn = ({ word, cwd }: { word: string; cwd: string }): string =>
@@ -92,6 +100,7 @@ const isFollowed = ({
     !words.some(
       (word) => UNFOLLOWED_WORDS.test(word) || word.includes(SUBSTITUTED) || word.includes(root),
     ) &&
+    !(MERGING_COMMANDS.has(name) && words.some((word) => CHOSEN_STRATEGY.test(word))) &&
     !paths.some((filePath) => isWithin({ filePath, root })) &&
     paths
       .filter((filePath) => fs.statSync(filePath, { throwIfNoEntry: false })?.isDirectory())

@@ -34,6 +34,8 @@ const FOLLOWED = {
   fetched:
     "const cwd = repository(); git(cwd, ['remote', 'add', 'origin', cwd]); git(cwd, ['remote', 'add', 'far', 'https://example.com/shop.git']); git(cwd, ['status'])",
   bare: "const cwd = made(); git(cwd, ['init', '-q', '--bare']); git(cwd, ['log'])",
+  merged:
+    "const cwd = repository(); git(cwd, ['config', 'diff.relative', 'true']); git(cwd, ['merge', 'main'])",
   plain: "shell(repository(), 'git status && git log | cat')",
 };
 
@@ -44,6 +46,8 @@ const UNFOLLOWED = {
     "const cwd = made(); fs.writeFileSync(path.join(cwd, 'git'), '#!/bin/sh\\n', { mode: 0o755 }); git(cwd, ['status'], { PATH: cwd })",
   counted:
     "git(repository(), ['status'], { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: 'hooks' })",
+  compared: "git(configured('[diff \"tea\"]\\n\\ttextconv = cat\\n'), ['diff'])",
+  chosen: "git(repository(), ['merge', '-s', 'ours', 'main'])",
   computed: "shell(repository(), 'git log $(git rev-parse HEAD)')",
   directed: "git(repository(), ['status'], { GIT_DIR: path.join(project, '.git') })",
   external: "git(repository(), ['diff', '--ext-diff'])",
@@ -53,6 +57,7 @@ const UNFOLLOWED = {
   here: "git(project, ['status'])",
   linked:
     "const cwd = made(); fs.symlinkSync(project, path.join(cwd, 'shop')); git(path.join(cwd, 'shop'), ['status'])",
+  mapped: "git(configured('[url \"shelf\"]\\n\\tinsteadOf = https://example.com\\n'), ['status'])",
   missing: "git(path.join(made(), 'gone'), ['status', path.join(project, 'src')])",
   named: "git(repository(), ['diff', '--no-index', 'tea.txt', path.join(project, 'src/tea.txt')])",
   origin: "git(remote(project), ['status'])",
@@ -61,6 +66,7 @@ const UNFOLLOWED = {
     "const cwd = repository(); git(cwd, ['diff', '--no-index', 'tea.txt', path.relative(cwd, path.join(project, 'src/tea.txt'))])",
   separate:
     "const cwd = made(); fs.writeFileSync(path.join(cwd, '.git'), 'gitdir: ' + repository() + '/.git\\n'); git(cwd, ['status'])",
+  transported: "git(remote('ext::cat tea.txt'), ['status'])",
   through: "git(remote(configured('[core]\\n\\thooksPath = hooks\\n')), ['push'])",
 };
 

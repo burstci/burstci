@@ -3,7 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RUNS_OTHER_PROGRAMS =
-  /hookspath|\[\s*(?:alias|filter|include|includeif|diff|merge|gpg|difftool|mergetool|uploadpack)\b|external|command|fsmonitor|editor|pager|program|template|worktree|\bvcs\b/i;
+  /(?:^|\[\s*)(?:(?:alias|filter|include|includeif|difftool|mergetool|submodule)\b|(?:diff|merge)(?:\s+"|\.[^\n]+\.))|askpass|command|editor|external|fsmonitor|helper|hookspath|octopus|pager|program|receivepack|template|twohead|uploadpack|worktree|\bcmd\b|\bvcs\b|::/i;
+const REWRITES_URLS = /insteadof/i;
 const REMOTE_URL = /^\s*(?:url|pushurl)\s*=\s*(.+?)\s*$/gim;
 const NETWORK_URL = /^(?:https?|ssh|git):\/\//;
 
@@ -33,6 +34,9 @@ const gitDirectoryOf = ({ directory }: { directory: string }): { gitDirectory?: 
 const localPath = ({ url, from }: { url: string; from: string }): string =>
   url.startsWith("file://") ? fileURLToPath(url) : path.resolve(from, url);
 
+export const mayRunOthers = ({ settings }: { settings: string }): boolean =>
+  RUNS_OTHER_PROGRAMS.test(settings);
+
 export const startsNothing = ({
   directory,
   root,
@@ -54,7 +58,8 @@ export const startsNothing = ({
     return false;
   const text = fs.existsSync(config) ? fs.readFileSync(config, "utf8") : "";
   return (
-    !RUNS_OTHER_PROGRAMS.test(text) &&
+    !mayRunOthers({ settings: text }) &&
+    !REWRITES_URLS.test(text) &&
     !text.includes(root) &&
     [...text.matchAll(REMOTE_URL)]
       .map(([, url]) => url)
