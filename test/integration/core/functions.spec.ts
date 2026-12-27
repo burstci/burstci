@@ -113,7 +113,7 @@ describe.each(CORE_VERSIONS)("core functions on the $name Node", ({ name, node }
     const { tests } = changed({
       from: "left + right",
       to: "right + left",
-      environment: { COVER_WHOLE_FILES: "1" },
+      environment: { NARROWING: "called-files" },
     });
     expect(tests).toEqual(
       hasLoadHooks

@@ -1,8 +1,13 @@
-import { CALL_PROBE_NAME } from "./function-map";
+import { z } from "zod";
+import { CALL_PROBE_NAME } from "./probes";
 
 const PROBE_CALL = String.raw`globalThis\.Reflect\.get\(globalThis,\s*"${CALL_PROBE_NAME}"\)\?\.\("(?:\\.|[^"\\])*",\s*\d+\)`;
 const STATEMENT_PROBES = new RegExp(String.raw`^[ \t]*${PROBE_CALL};\n|;?${PROBE_CALL};`, "gm");
 const EXPRESSION_PROBE = new RegExp(String.raw`\(${PROBE_CALL},\s*`);
+const PROBE_ARGUMENTS = new RegExp(
+  String.raw`"${CALL_PROBE_NAME}"\)\?\.\(("(?:\\.|[^"\\])*"),\s*(\d+)\)`,
+  "g",
+);
 const TOKENS =
   /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|(["'])(?:\\[\s\S]|(?!\1)[^\\])*\1?|`(?:\\[\s\S]|[^\\`])*`?|[\s\S]/g;
 const DEPTH_CHANGES: Record<string, number> = { "(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1 };
@@ -29,11 +34,24 @@ export const stripCallProbes = ({ text }: { text: string }): { text: string } =>
   text: withoutExpressionProbes({ text: text.replace(STATEMENT_PROBES, "") }).text ?? text,
 });
 
+const probeSchema = z.custom<(filePath: string, index: number) => void>(
+  (value) => typeof value === "function",
+);
+
+const recordShownFunctions = ({ text }: { text: string }) => {
+  const { data: recordCall } = probeSchema.safeParse(Reflect.get(globalThis, CALL_PROBE_NAME));
+  [...text.matchAll(PROBE_ARGUMENTS)].forEach(([, filePath, index]) => {
+    recordCall?.(z.string().parse(JSON.parse(filePath)), Number(index));
+  });
+};
+
 export const hideCallProbes = () => {
   Function.prototype.toString = new Proxy(Function.prototype.toString, {
     apply: (target, thisArgument, argumentList) => {
       const text: string = Reflect.apply(target, thisArgument, argumentList);
-      return text.includes(CALL_PROBE_NAME) ? stripCallProbes({ text }).text : text;
+      if (!text.includes(CALL_PROBE_NAME)) return text;
+      recordShownFunctions({ text });
+      return stripCallProbes({ text }).text;
     },
   });
 };

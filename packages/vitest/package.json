@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@burstci/core": "workspace:*",
+    "magic-string": ">=0.30.0 <=1.4.5",
     "zod": "^4.0.0"
   },
   "peerDependencies": {

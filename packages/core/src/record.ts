@@ -62,9 +62,19 @@ export const DEPENDENCY_FIELDS = {
   command: "commands",
   package: "packages",
   load: "readFiles",
+  module: "readFiles",
 } as const;
 
-const DEPENDENCY_KINDS = ["read", "exists", "list", "command", "package", "write", "load"] as const;
+const DEPENDENCY_KINDS = [
+  "read",
+  "exists",
+  "list",
+  "command",
+  "package",
+  "write",
+  "load",
+  "module",
+] as const;
 
 export type DependencyKind = (typeof DEPENDENCY_KINDS)[number];
 

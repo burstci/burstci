@@ -75,6 +75,12 @@ const hasNodeShebang = ({ filePath }: { filePath?: string }): boolean => {
   return head.kind === "succeeded" && NODE_SHEBANG.test(head.value);
 };
 
+const isArgumentOnly = ({ program }: { program: string }): boolean =>
+  ARGUMENT_ONLY_PROGRAMS.has(path.basename(program));
+
+export const readsOnlyItsArguments = ({ programs }: { programs: ReadonlyArray<string> }): boolean =>
+  programs.length > 0 && programs.every((program) => isArgumentOnly({ program }));
+
 const recordable = ({
   program,
   cwd,
@@ -86,7 +92,7 @@ const recordable = ({
 }): boolean =>
   program === process.execPath ||
   NODE_PROGRAMS.has(path.basename(program)) ||
-  ARGUMENT_ONLY_PROGRAMS.has(path.basename(program)) ||
+  isArgumentOnly({ program }) ||
   NODE_SCRIPT.test(program) ||
   hasNodeShebang(programFile({ program, cwd, searchPath }));
 

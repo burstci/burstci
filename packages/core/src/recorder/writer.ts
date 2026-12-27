@@ -7,6 +7,7 @@ import type { FunctionMap } from "../functions/function-map";
 import type { DependencyKind } from "../record";
 import { type PathValue, recordingEntry } from "./entry-path";
 
+const scheduleImmediate = setImmediate;
 const FLUSH_THRESHOLD = 2000;
 export const FAILURE_FILE_EXTENSION = ".failures";
 
@@ -59,6 +60,7 @@ export const createWriter = ({ directory }: { directory: string }) => {
   };
   const seen = new Set<string>();
   const pending = new Set<string>();
+  const seenCalls = new Map<string, Set<number>>();
   const pendingCalls = new Map<string, Set<number>>();
   const pendingFunctionMaps = new Map<string, FunctionMap>();
 
@@ -86,7 +88,7 @@ export const createWriter = ({ directory }: { directory: string }) => {
   const scheduleFlush = () => {
     if (state.flushScheduled) return;
     state.flushScheduled = true;
-    setImmediate(() => {
+    scheduleImmediate(() => {
       state.flushScheduled = false;
       flush();
     }).unref();
@@ -102,8 +104,11 @@ export const createWriter = ({ directory }: { directory: string }) => {
   };
 
   const recordCall = ({ filePath, index }: { filePath: string; index: number }) => {
+    const seenIndices = seenCalls.get(filePath);
+    if (state.closed || seenIndices?.has(index)) return;
+    if (seenIndices) seenIndices.add(index);
+    else seenCalls.set(filePath, new Set([index]));
     const indices = pendingCalls.get(filePath);
-    if (indices?.has(index)) return;
     if (indices) indices.add(index);
     else pendingCalls.set(filePath, new Set([index]));
     scheduleFlush();

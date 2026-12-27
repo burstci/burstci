@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { parseSync } from "oxc-parser/src-js/index.js";
 import { z } from "zod";
 import { attempt } from "../failure";
+import { callInsertionsOf, type Insertion, loadInsertionsOf } from "./probes";
+import { type FunctionNode, isFunctionNode, isSyntaxNode, type SyntaxNode } from "./syntax";
 
 export const functionMapSchema = z.object({
   moduleHash: z.string(),
@@ -11,35 +13,6 @@ export const functionMapSchema = z.object({
 export type FunctionMap = z.infer<typeof functionMapSchema>;
 
 export { parseSync };
-
-export const CALL_PROBE_NAME = "__burstciCall";
-
-const FUNCTION_TYPES = new Set([
-  "FunctionDeclaration",
-  "FunctionExpression",
-  "ArrowFunctionExpression",
-]);
-
-type SyntaxNode = {
-  type: string;
-  start: number;
-  end: number;
-  body?: SyntaxNode | SyntaxNode[];
-};
-
-const isSyntaxNode = (value: object | null): value is SyntaxNode =>
-  value !== null &&
-  typeof Reflect.get(value, "type") === "string" &&
-  typeof Reflect.get(value, "start") === "number" &&
-  typeof Reflect.get(value, "end") === "number";
-
-type FunctionNode = SyntaxNode & { body: SyntaxNode };
-
-const isFunctionNode = (node: SyntaxNode): node is FunctionNode =>
-  FUNCTION_TYPES.has(node.type) &&
-  typeof node.body === "object" &&
-  node.body !== null &&
-  !Array.isArray(node.body);
 
 const childNodes = ({ node }: { node: object }): { children: SyntaxNode[] } => ({
   children: Object.values(node)
@@ -118,49 +91,30 @@ const bodyOf = ({ node }: { node: FunctionNode }): BodyRange => ({
   end: node.body.end,
 });
 
-export const callProbeOf = ({ filePath, index }: { filePath: string; index: number }) =>
-  `globalThis.Reflect.get(globalThis,"${CALL_PROBE_NAME}")?.(${JSON.stringify(filePath)},${index})`;
-
-type Insertion = { offset: number; text: string };
-
-const directiveSchema = z.object({ directive: z.string(), end: z.number() });
-
-const insertionsOf = ({ node, probe }: { node: FunctionNode; probe: string }): Insertion[] => {
-  if (node.body.type !== "BlockStatement")
-    return [
-      { offset: node.body.start, text: `(${probe},` },
-      { offset: node.body.end, text: ")" },
-    ];
-  const lastDirective = z
-    .array(z.looseObject({}))
-    .parse(Reflect.get(node.body, "body"))
-    .flatMap((statement) => {
-      const directive = directiveSchema.safeParse(statement);
-      return directive.success ? [directive.data] : [];
-    })
-    .at(-1);
-  return [{ offset: lastDirective?.end ?? node.body.start + 1, text: `;${probe};` }];
-};
-
 export const instrumentSource = ({
   filePath,
   source,
+  withLoadProbe = false,
 }: {
   filePath: string;
   source: string;
-}): { code: string; functionMap: FunctionMap } => {
+  withLoadProbe?: boolean;
+}): { code: string; functionMap: FunctionMap; insertions: Insertion[] } => {
   const parsed = attempt({ run: () => parseSync(filePath, source) });
-  const functions =
+  const program =
     parsed.kind === "succeeded" && parsed.value.errors.length === 0
-      ? functionNodes({ node: parsed.value.program }).functions
-      : [];
+      ? parsed.value.program
+      : undefined;
+  const functions = program ? functionNodes({ node: program }).functions : [];
   const nestedBodies = Map.groupBy(functions, ({ owner }) => owner);
   const nestedIn = ({ owner }: { owner?: FunctionNode }) =>
     (nestedBodies.get(owner) ?? []).map(bodyOf);
-  const insertions = functions.flatMap(({ node }, index) =>
-    insertionsOf({ node, probe: callProbeOf({ filePath, index }) }),
-  );
+  const insertions = [
+    ...(program && withLoadProbe ? loadInsertionsOf({ filePath, program }) : []),
+    ...functions.flatMap(({ node }, index) => callInsertionsOf({ filePath, node, index })),
+  ];
   return {
+    insertions,
     code: replaced({
       source,
       range: { start: 0, end: source.length },

@@ -17,9 +17,12 @@ import {
 import type { Plugin } from "vitest/config";
 import type { Vitest } from "vitest/node";
 import { z } from "zod";
+import { withFunctionProbes } from "./function-probes";
 import { inlineProjectsWithoutBurstci, PROJECT_PLUGIN_NAME } from "./inline-projects";
+import { separateProbedCache } from "./probed-cache";
 import { reporterOnCommandLine, reportersWithInit } from "./reporters";
 import { excludeSkippedTests, normalizeExclude, testConfig } from "./test-config";
+import { readUserConfig } from "./user-config";
 import { checkVersion } from "./version-check";
 
 const workerHookPath = fileURLToPath(new URL("./worker-hook.js", import.meta.url));
@@ -88,16 +91,18 @@ const reportReplacedReporter = () => {
 const setUp = async ({
   root,
   record,
+  coverageEnabled,
   modeOption,
 }: {
   root: string;
   record: boolean;
+  coverageEnabled: boolean;
   modeOption: ModeOption;
 }): Promise<{ plan: Plan }> => {
   const created = createPlan({
     cwd: root,
     projectRoot: root,
-    coverWholeFiles: true,
+    narrowing: coverageEnabled ? "loaded-files" : "called-functions",
     modeOption,
   }).plan;
   const plan = { ...created, shouldRecord: created.shouldRecord && record };
@@ -114,16 +119,6 @@ const setUp = async ({
   return { plan };
 };
 
-const userConfigSchema = z.object({
-  root: z.string().optional(),
-  test: z
-    .object({
-      exclude: z.array(z.string()).optional().catch(undefined),
-      dir: z.string().optional(),
-    })
-    .default({}),
-});
-
 const resolvedConfigSchema = z.object({
   configFileDependencies: z.array(z.string()).default([]),
 });
@@ -134,6 +129,13 @@ const configure = ({ vitest }: { vitest: Vitest }) => {
   excludeSkippedTests({ plan: state.plan, vitest });
   vitest.onClose(finish);
 };
+
+const addsProbes = (): { adds: boolean } => ({
+  adds:
+    state.plan?.shouldRecord === true &&
+    state.vitest !== undefined &&
+    !state.vitest.config.coverage.enabled,
+});
 
 const optionsSchema = z
   .object({ record: z.boolean().default(true), mode: modeOptionSchema })
@@ -150,13 +152,17 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
       ]);
     });
     normalizeExclude({ config });
-    const userConfig = userConfigSchema.parse(config);
-    const root = path.resolve(userConfig.root ?? process.cwd());
+    const { root, userTest, coverageEnabled } = readUserConfig({ config });
     const isRootConfig = state.setup === undefined;
     const { record, mode: modeOption } = optionsSchema.parse(options);
-    state.setup ??= setUp({ root, record, modeOption });
+    state.setup ??= setUp({
+      root,
+      record,
+      coverageEnabled,
+      modeOption,
+    });
     const { plan } = await state.setup;
-    const selection = await testConfig({ plan, root, userTest: userConfig.test });
+    const selection = await testConfig({ plan, root, userTest });
     if (!isRootConfig) return selection;
     const { reporters } = await reportersWithInit({
       userReporters: config.test?.reporters,
@@ -169,7 +175,14 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
       state.configDependencies.add(path.resolve(filePath));
     });
   },
-  configureVitest: ({ vitest }) => configure({ vitest }),
+  configureVitest: (context) => {
+    configure({ vitest: context.vitest });
+    separateProbedCache({ context, addsProbes: () => addsProbes().adds });
+  },
+  transform: {
+    order: "pre",
+    handler: (code, id) => (addsProbes().adds ? withFunctionProbes({ code, id }) : undefined),
+  },
 });
 
 export default burstci;

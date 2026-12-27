@@ -32,6 +32,9 @@ const isRecordedDependency = (
 ): dependency is NormalizedDependency & { kind: keyof typeof DEPENDENCY_FIELDS } =>
   dependency.kind !== "write";
 
+const isRead = ({ kind }: NormalizedDependency) =>
+  kind === "read" || kind === "load" || kind === "module";
+
 const toTestDependencies = ({
   dependencies,
 }: {
@@ -103,15 +106,11 @@ const collectProcess = ({
       .filter(
         ({ dependency, order }) =>
           dependency.kind !== "write" &&
-          !(
-            (dependency.kind === "read" || dependency.kind === "load") &&
-            writtenBefore({ value: dependency.value, order })
-          ),
+          !(isRead(dependency) && writtenBefore({ value: dependency.value, order })),
       )
       .map(({ dependency }): Attribution => ({ target, dependency }));
   });
   const all = dependenciesWithLine.map(({ dependency }) => dependency);
-  const isRead = ({ kind }: NormalizedDependency) => kind === "read" || kind === "load";
   const readValues = new Set(all.filter(isRead).map(({ value }) => value));
   const generated = all
     .filter(({ kind, value }) => kind === "write" && !readValues.has(value))

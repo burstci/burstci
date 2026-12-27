@@ -9,7 +9,7 @@ import type { DependencyKind } from "../record";
 const NODE_MODULES_PACKAGE_PATTERN = /^(.*\/node_modules\/(?:@[^/]+\/)?[^/@.][^/]*)(?:\/|$)/;
 const PNPM_STORE_PACKAGE_PATTERN =
   /^(.*\/store\/v\d+\/links\/(?:@\/)?(?:@[^/]+\/)?[^/]+\/[^/]+)(?:\/|$)/;
-const COLLAPSED_KINDS = new Set<DependencyKind>(["read", "exists", "list"]);
+const COLLAPSED_KINDS = new Set<DependencyKind>(["read", "exists", "list", "module"]);
 const IGNORED_PREFIXES = ["\0", "virtual:", "data:"];
 
 export type PathValue = PathLike | number | null | undefined;

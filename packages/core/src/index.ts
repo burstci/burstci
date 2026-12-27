@@ -12,14 +12,9 @@ export {
   withCleanup,
   withCleanupAsync,
 } from "./failure";
-export {
-  CALL_PROBE_NAME,
-  callProbeOf,
-  type FunctionMap,
-  instrumentSource,
-  parseSync,
-} from "./functions/function-map";
+export { type FunctionMap, instrumentSource, parseSync } from "./functions/function-map";
 export { hideCallProbes, stripCallProbes } from "./functions/hidden-probes";
+export { CALL_PROBE_NAME, callProbeOf } from "./functions/probes";
 export { headCommitSha, snapshotTree } from "./git";
 export { parseJson } from "./parse-json";
 export {
@@ -53,4 +48,5 @@ export {
 export { reportMissCheck } from "./recording/miss-check";
 export { reportPlan } from "./report/index";
 export { selectionReportJsonSchema } from "./report/selection-report-schema";
+export type { Narrowing } from "./select/per-test";
 export { loadLatestRecord, storeDirectory } from "./store/index";

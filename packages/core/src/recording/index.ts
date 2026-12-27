@@ -7,6 +7,7 @@ import { collectRecording } from "../collect/index";
 import { realPathOrSelf } from "../collect/normalize-dependency";
 import { coreEnvironment } from "../environment";
 import { type Failure, guarded } from "../failure";
+import { completeFunctionMaps } from "../functions/complete-function-maps";
 import { headCommitSha } from "../git";
 import { FORMAT_VERSION, type RecordData } from "../record";
 import { activeRecorder } from "../recorder/handle";
@@ -115,10 +116,15 @@ export const saveRecording = ({
   const { recorder } = activeRecorder();
   if (recorder?.writer.directory === recordingDirectory) recorder.writer.close();
   const collected = collectRecording({ directory: recordingDirectory, root });
-  const { calls, functionMaps } = collectCalls({
+  const { calls, functionMaps: recordedFunctionMaps } = collectCalls({
     directory: recordingDirectory,
     root: realPathOrSelf({ filePath: root }).realPath,
     tests: Object.keys(collected.tests),
+  });
+  const { functionMaps } = completeFunctionMaps({
+    root,
+    tests: collected.tests,
+    functionMaps: recordedFunctionMaps,
   });
   reportRecordingFailures({ failures: collected.failures });
   const globalReadFiles = [

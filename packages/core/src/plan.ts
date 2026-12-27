@@ -5,6 +5,7 @@ import { modeSchema } from "./environment";
 import { attempt } from "./failure";
 import { repositoryRoot } from "./git";
 import { selectTests } from "./select/index";
+import type { Narrowing } from "./select/per-test";
 import { reasonKindSchema } from "./select/reason-kinds";
 import { takeSnapshot } from "./snapshot";
 import { loadLatestRecord } from "./store/index";
@@ -55,10 +56,10 @@ export type Plan = z.infer<typeof planSchema>;
 
 const selectFromRecord = ({
   base,
-  coverWholeFiles,
+  narrowing,
 }: {
   base: Omit<Plan, "runAll" | "shouldRecord" | "reason">;
-  coverWholeFiles: boolean;
+  narrowing: Narrowing;
 }): { plan: Plan } => {
   const loaded = loadLatestRecord({ root: base.root, project: base.project });
   if (loaded.kind === "missing")
@@ -76,7 +77,7 @@ const selectFromRecord = ({
     record,
     snapshot,
     root: base.root,
-    coverWholeFiles,
+    narrowing,
   });
   const recordCommitSha = record.commitSha;
   const changes = {
@@ -124,12 +125,12 @@ const selectFromRecord = ({
 export const createPlan = ({
   cwd,
   projectRoot,
-  coverWholeFiles = false,
+  narrowing = "called-functions",
   modeOption,
 }: {
   cwd: string;
   projectRoot: string;
-  coverWholeFiles?: boolean;
+  narrowing?: Narrowing;
   modeOption: ModeOption;
 }): { plan: Plan } => {
   const repository = attempt({ run: () => repositoryRoot({ cwd }) });
@@ -176,7 +177,7 @@ export const createPlan = ({
         reason: "running all tests and recording",
       },
     };
-  const selected = attempt({ run: () => selectFromRecord({ base, coverWholeFiles }) });
+  const selected = attempt({ run: () => selectFromRecord({ base, narrowing }) });
   if (selected.kind === "succeeded") return selected.value;
   return {
     plan: {

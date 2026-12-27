@@ -3,6 +3,8 @@ import { type RecordData, type TestDependencies, UNRECORDED_SUBPROCESS } from ".
 import { type Reason, reasonText } from "./reason-kinds";
 import { listingChange, packageNameOf, type TreeView } from "./rules";
 
+export type Narrowing = "called-functions" | "called-files" | "loaded-files";
+
 export type SelectionContext = {
   record: RecordData;
   recorded: TreeView;
@@ -18,7 +20,7 @@ export type SelectionContext = {
   changedDependencyOf: ReadonlyMap<string, string>;
   functionChanges: Map<string, FunctionChange>;
   usePreviousFailures: boolean;
-  coverWholeFiles: boolean;
+  narrowing: Narrowing;
 };
 
 const ownerPackage = ({
@@ -82,6 +84,7 @@ const changedFileReason = ({
 }): { reason?: Reason } => {
   const change = context.functionChanges.get(filePath);
   if (
+    context.narrowing === "loaded-files" ||
     change === undefined ||
     change.kind === "outside" ||
     !dependencies.instrumentedFiles.includes(filePath) ||
@@ -89,7 +92,7 @@ const changedFileReason = ({
   )
     return { reason: { kind: "read", subject: filePath } };
   const calledIndex = (context.record.calls[testFile][filePath] ?? []).find(
-    (index) => context.coverWholeFiles || change.indices.has(index),
+    (index) => context.narrowing === "called-files" || change.indices.has(index),
   );
   return calledIndex === undefined
     ? {}

@@ -68,7 +68,7 @@ const burstci = async (options: { mode: Mode }) => {
   const { plan, isFirstFile, runDirectory } = planForRun({
     cwd,
     identity: runIdentity({ argv }).identity,
-    coverWholeFiles: coverageEnabled,
+    narrowing: coverageEnabled ? "called-files" : "called-functions",
     modeOption,
   });
   const { partial } = runsSomeTests({ argv });

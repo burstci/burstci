@@ -27,7 +27,7 @@ const runTests = async ({ projectRoot }) => {
   const { plan } = createPlan({
     cwd: projectRoot,
     projectRoot,
-    coverWholeFiles: process.env.COVER_WHOLE_FILES === "1",
+    narrowing: process.env.NARROWING,
     modeOption: modeOptionSchema.parse(process.env.FIXTURE_MODE),
   });
   reportPlan({ plan });
