@@ -6,6 +6,11 @@ import { isOpaqueCommand, launchedBrowser, readsOnlyNamedFiles } from "./opaque-
 import { programOf, shellCommands } from "./shell-command";
 import type { Writer } from "./writer";
 
+export type CommandWriter = {
+  record: (input: { kind: "command" | "exists" | "read"; value: PathValue }) => void;
+  silently: Writer["silently"];
+};
+
 export type Launch = "fork" | "shell" | "file";
 
 const MAXIMUM_ARGUMENT_LENGTH = 4096;
@@ -39,7 +44,7 @@ export const recordCommand = ({
   cwd,
   environment = process.env,
 }: {
-  writer: Writer;
+  writer: CommandWriter;
   launch: Launch;
   file: PathValue;
   args: ReadonlyArray<string>;
