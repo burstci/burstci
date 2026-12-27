@@ -42,13 +42,12 @@ const wrapTransformer = ({
       filename,
       { ...Object(transformOptions), transformerConfig: options },
     ];
-    const { probed } = addsProbes
-      ? probedFor({
-          source: String(source),
-          filename: String(filename),
-          options: Object(transformOptions),
-        })
-      : {};
+    const { probed } = probedFor({
+      source: String(source),
+      filename: String(filename),
+      options: Object(transformOptions),
+      addsProbes,
+    });
     return { filename: String(filename), original, probed };
   };
   const { method: process } = methodOf({ target: transformer, name: "process" });
@@ -61,9 +60,9 @@ const wrapTransformer = ({
         return recordingTransform({
           filename,
           run: () => {
-            const result =
-              probed && attempt({ run: () => process(probed.code, ...original.slice(1)) });
-            return probed && result?.kind === "succeeded"
+            if (!probed) return process(...original);
+            const result = attempt({ run: () => process(probed.code, ...original.slice(1)) });
+            return result.kind === "succeeded"
               ? withSourceMap({ result: result.value, probed })
               : process(...original);
           },
@@ -76,12 +75,11 @@ const wrapTransformer = ({
         return recordingTransformAsync({
           filename,
           run: async () => {
-            const result =
-              probed &&
-              (await attemptAsync({
-                run: async () => processAsync(probed.code, ...original.slice(1)),
-              }));
-            return probed && result?.kind === "succeeded"
+            if (!probed) return processAsync(...original);
+            const result = await attemptAsync({
+              run: async () => processAsync(probed.code, ...original.slice(1)),
+            });
+            return result.kind === "succeeded"
               ? withSourceMap({ result: result.value, probed })
               : processAsync(...original);
           },

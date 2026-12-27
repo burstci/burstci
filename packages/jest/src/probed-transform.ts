@@ -9,7 +9,7 @@ const mapSchema = z.union([
   z.string().min(1),
   z.custom<object>((value) => value instanceof Object),
 ]);
-const INLINE_MAP = /\/\/# sourceMappingURL=data:application\/json[^,\n]*;base64,([\w+/=]+)\s*$/;
+const INLINE_MAP = /\/\/# sourceMapping(?:URL)=data:application\/json[^,\n]*;base64,([\w+/=]+)\s*$/;
 const resultSchema = z.looseObject({
   code: z.string(),
   map: mapSchema.optional().catch(undefined),
@@ -19,12 +19,14 @@ export const probedFor = ({
   source,
   filename,
   options,
+  addsProbes,
 }: {
   source: string;
   filename: string;
   options: object;
+  addsProbes: boolean;
 }): { probed?: Probed } =>
-  takesProbes({ filePath: filename }) && optionsSchema.safeParse(options).success
+  addsProbes && takesProbes({ filePath: filename }) && optionsSchema.safeParse(options).success
     ? {
         probed: guarded<Probed | undefined>({
           label: `adding call probes to ${filename}`,

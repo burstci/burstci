@@ -8,6 +8,7 @@ import { resolveFromRoot } from "./resolve-from-root";
 import type { JestConfig } from "./shared-state";
 
 const TRANSFORMER_PATH = path.join(__dirname, "transformer.js");
+const PLAIN_SCRIPT_PATTERN = "\\.[cm]?jsx?$";
 const TYPE_CHECKING_TRANSFORMER = /[\\/](ts-jest|jest-preset-angular)[\\/]/;
 
 type TransformEntry = NonNullable<JestConfig["transform"]>[string];
@@ -45,7 +46,7 @@ export const wrappedTransforms = ({
   rootDir: string;
   recordingDirectory: string;
 }): { transform?: JestConfig["transform"] } => {
-  const { transform, unmatchedPattern, babelJestFile } = configuredTransform({ project, rootDir });
+  const { transform, babelJestFile } = configuredTransform({ project, rootDir });
   if (transform === undefined) return {};
   const wrapped = ({ settings }: { settings: object }): TransformEntry => [
     transformerCopy({ recordingDirectory }).filePath,
@@ -70,11 +71,11 @@ export const wrappedTransforms = ({
     ] as const;
   });
   const passThrough =
-    unmatchedPattern === undefined || Object.hasOwn(transform, unmatchedPattern)
+    babelJestFile === undefined || Object.hasOwn(transform, PLAIN_SCRIPT_PATTERN)
       ? []
       : [
           [
-            unmatchedPattern,
+            PLAIN_SCRIPT_PATTERN,
             wrapped({ settings: { burstciAddsProbes: followsOutsideLoads } }),
           ] as const,
         ];

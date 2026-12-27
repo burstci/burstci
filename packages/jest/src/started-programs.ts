@@ -1,23 +1,13 @@
 import childProcess from "node:child_process";
 import workerThreads from "node:worker_threads";
-import { type MethodName, wrapMethod } from "@burstci/core";
-
-const METHODS = [
-  "spawn",
-  "spawnSync",
-  "execFile",
-  "execFileSync",
-  "fork",
-  "exec",
-  "execSync",
-] as const satisfies ReadonlyArray<MethodName<typeof childProcess>>;
+import { COMMAND_METHODS, wrapMethod } from "@burstci/core";
 
 export const followStartedPrograms = ({
   onStart,
 }: {
   onStart: (input: { name: string }) => void;
 }) => {
-  METHODS.forEach((name) => {
+  COMMAND_METHODS.forEach((name) => {
     wrapMethod({ owner: childProcess, name, before: () => onStart({ name }) });
   });
   Reflect.set(

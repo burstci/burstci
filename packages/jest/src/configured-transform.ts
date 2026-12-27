@@ -5,7 +5,6 @@ import { type JestConfig, jestConfigSchema } from "./shared-state";
 import { foundJestCore } from "./version-check";
 
 const DEFAULT_PATTERN = "\\.[jt]sx?$";
-const PLAIN_SCRIPT_PATTERN = "\\.[cm]?jsx?$";
 
 const babelJest = ({ coreFile }: { coreFile: string }) => ({
   file: createRequire(createRequire(coreFile).resolve("jest-config")).resolve("babel-jest"),
@@ -32,7 +31,7 @@ export const configuredTransform = ({
 }: {
   project: JestConfig;
   rootDir: string;
-}): { transform?: JestConfig["transform"]; unmatchedPattern?: string; babelJestFile?: string } => {
+}): { transform?: JestConfig["transform"]; babelJestFile?: string } => {
   const { preset, transform } = project;
   const { coreFile } = foundJestCore();
   const inherited = preset
@@ -45,7 +44,6 @@ export const configuredTransform = ({
       transform || inherited.transform
         ? { ...transform, ...inherited.transform, ...transform }
         : { [DEFAULT_PATTERN]: babelJestFile },
-    unmatchedPattern: PLAIN_SCRIPT_PATTERN,
     babelJestFile,
   };
 };

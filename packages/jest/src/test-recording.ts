@@ -13,7 +13,9 @@ export const createTestRecording = () => {
     sourceHashes,
     record,
     recordCall: ({ filePath, index }: { filePath: string; index: number }) => {
-      calls.set(filePath, (calls.get(filePath) ?? new Set()).add(index));
+      const indices = calls.get(filePath);
+      if (indices) indices.add(index);
+      else calls.set(filePath, new Set([index]));
     },
     recordLoadedSource: ({ filePath, sourceHash }: { filePath: string; sourceHash: string }) => {
       record(recordingEntry({ kind: "load", value: filePath }));

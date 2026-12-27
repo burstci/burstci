@@ -3,11 +3,11 @@ import path from "node:path";
 import { jestRecordingEnvironment } from "./shared-state";
 import type { TestRecording } from "./test-recording";
 
-export const appendRecording = ({ line }: { line: object }) => {
+export const appendRecording = ({ name, line }: { name: string; line: object }) => {
   const directory = jestRecordingEnvironment.read().values.BURSTCI_RECORDING_DIRECTORY;
   fs.mkdirSync(directory, { recursive: true });
   fs.appendFileSync(
-    path.join(directory, `jest-${process.pid}-${Math.random().toString(36).slice(2)}.jsonl`),
+    path.join(directory, `jest-${process.pid}-${name}.jsonl`),
     `${JSON.stringify(line)}\n`,
   );
 };
@@ -20,6 +20,7 @@ export const writeRecording = ({
   recording: TestRecording;
 }) =>
   appendRecording({
+    name: Math.random().toString(36).slice(2),
     line: {
       tests: [testPath],
       dependencies: [...dependencies],

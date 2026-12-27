@@ -10,7 +10,7 @@ const commandArgumentsSchema = z.array(z.string());
 
 const POSITION_AFTER_ARGUMENTS = 2;
 const POSITION_AFTER_COMMAND = 1;
-const COMMAND_METHODS = [
+export const COMMAND_METHODS = [
   "spawn",
   "spawnSync",
   "execFile",

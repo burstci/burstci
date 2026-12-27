@@ -16,14 +16,16 @@ describe.each(JEST_VERSIONS)("jest $version transforms", ({ version, node, esm }
   const workspace = createWorkspace({ name: `jest-transforms-${version}`, node });
   const run = ({
     mode,
+    args = [],
     environment = {},
   }: {
     mode: string;
+    args?: string[];
     environment?: Record<string, string>;
   }) => {
     const { output } = workspace.run({
       command: "npx",
-      args: ["jest", "--verbose", "--runInBand"],
+      args: ["jest", "--verbose", "--runInBand", ...args],
       environment: {
         FIXTURE_MODE: mode,
         ...(esm ? { NODE_OPTIONS: "--experimental-vm-modules" } : {}),
@@ -96,5 +98,11 @@ describe.each(JEST_VERSIONS)("jest $version transforms", ({ version, node, esm }
     const { tests } = changed({ files: { "src/esm-part.txt": "other\n" } });
     expect(output).not.toContain("FAIL ");
     expect(tests).toEqual(IMPORTING_ESM_BUNDLE);
+  });
+
+  test.runIf(esm)("an asynchronous transform gets the source as it is in a coverage run", () => {
+    const { output } = run({ mode: "all", args: ["--coverage"] });
+    expect(output).not.toContain("FAIL ");
+    expect(output).not.toContain("recording problem");
   });
 });
