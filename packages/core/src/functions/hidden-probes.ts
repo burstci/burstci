@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CALL_PROBE_NAME } from "./probes";
+import { CALL_PROBE_NAME, shownIndexOf } from "./probes";
 
 const PROBE_CALL = String.raw`\(globalThis\.Reflect\.get\(globalThis,\s*"${CALL_PROBE_NAME}"\)\s*\|\|\s*globalThis\.Boolean\)\(("(?:\\.|[^"\\])*"),\s*(\d+)\)`;
 const STATEMENT_PROBES = new RegExp(String.raw`^[ \t]*${PROBE_CALL};\n|;?${PROBE_CALL};`, "gm");
@@ -38,7 +38,9 @@ const probeSchema = z.custom<(filePath: string, index: number) => void>(
 const recordShownFunctions = ({ text, scope }: { text: string; scope: object }) => {
   const { data: recordCall } = probeSchema.safeParse(Reflect.get(scope, CALL_PROBE_NAME));
   [...text.matchAll(new RegExp(PROBE_CALL, "g"))].forEach(([, filePath, index]) => {
-    recordCall?.(z.string().parse(JSON.parse(filePath)), Number(index));
+    const parsedPath = z.string().parse(JSON.parse(filePath));
+    recordCall?.(parsedPath, Number(index));
+    recordCall?.(parsedPath, shownIndexOf({ index: Number(index) }));
   });
 };
 

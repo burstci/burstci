@@ -113,6 +113,20 @@ describe("bun coverage", () => {
     expect(result.status).not.toBe(0);
   });
 
+  test("a test that reads the source text of a function still counts as run", () => {
+    workspace.remove({ file: "test/add.test.ts" });
+    const result = changeAndSelect({
+      files: {
+        "test/multiply.test.ts": TESTS["test/multiply.test.ts"].replace(
+          "expect(multiply(2, 3)",
+          "expect(String(multiply).length * 0 + multiply(2, 3)",
+        ),
+      },
+    });
+    expect(result.output).toContain("no longer called at line 4, 7");
+    expect(result.status).not.toBe(0);
+  });
+
   test("a changed test that still calls the unchanged functions passes", () => {
     const result = changeAndSelect({
       files: { "test/add.test.ts": TESTS["test/add.test.ts"].replace("1, 2", "2, 1") },

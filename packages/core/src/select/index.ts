@@ -69,12 +69,12 @@ const runAllReason = ({
 const functionChangesOf = ({
   record,
   changedFiles,
-  currentTree,
+  snapshot: { tree: currentTree, readsTypes },
   root,
 }: {
   record: RecordData;
   changedFiles: Set<string>;
-  currentTree: Map<string, string>;
+  snapshot: Snapshot;
   root?: string;
 }): { functionChanges: Map<string, FunctionChange> } => ({
   functionChanges: new Map(
@@ -88,6 +88,7 @@ const functionChangesOf = ({
             functionMap,
             filePath,
             currentText: fs.readFileSync(path.join(root, filePath), "utf8"),
+            readsTypes,
           }).change,
         fallback: { kind: "outside" },
       });
@@ -158,7 +159,7 @@ export const selectTests = ({
     ...packages,
     packageDirectories,
     ...changedLocalDependencies({ links: snapshot.localPackageLinks, changedDirectories }),
-    ...functionChangesOf({ record, changedFiles, currentTree, root }),
+    ...functionChangesOf({ record, changedFiles, snapshot, root }),
     usePreviousFailures,
     narrowing,
   };

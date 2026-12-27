@@ -13,7 +13,12 @@ export {
   withCleanup,
   withCleanupAsync,
 } from "./failure";
-export { type FunctionMap, instrumentSource, parseSync } from "./functions/function-map";
+export {
+  type FunctionMap,
+  functionMapSchema,
+  instrumentSource,
+  parseSync,
+} from "./functions/function-map";
 export { hideCallProbes, stripCallProbes } from "./functions/hidden-probes";
 export { installProbes } from "./functions/install-probes";
 export { functionProbes, probedSource, takesProbes } from "./functions/probed-source";

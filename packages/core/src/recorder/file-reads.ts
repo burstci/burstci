@@ -8,7 +8,6 @@ export type FileRead = { kind: "read" | "list"; value: string };
 
 const { readdirSync, statSync } = fs;
 const { O_RDWR, O_WRONLY } = fs.constants;
-const UNTRACKED_DIRECTORIES = new Set(["node_modules", ".git"]);
 const OPEN_METHODS = new Set(["openSync", "open"]);
 const FOLDER_COPY_METHODS = new Set(["cpSync", "cp"]);
 
@@ -21,14 +20,20 @@ const onlyWrites = <Flags>({ flags }: { flags: Flags }): boolean => {
 
 const readsWithin = ({ directory }: { directory: string }): FileRead[] => {
   const listed = attempt({ run: () => readdirSync(directory, { withFileTypes: true }) });
-  const entries = listed.kind === "succeeded" ? listed.value : [];
+  if (listed.kind === "failed") return [{ kind: "read", value: directory }];
   return [
     { kind: "list", value: directory },
-    ...entries
-      .filter(({ name }) => !UNTRACKED_DIRECTORIES.has(name))
+    ...listed.value
+      .filter(({ name }) => name !== ".git")
       .flatMap((entry): FileRead[] => {
         const value = path.join(directory, entry.name);
-        return entry.isDirectory() ? readsWithin({ directory: value }) : [{ kind: "read", value }];
+        if (entry.isFile()) return [{ kind: "read", value }];
+        return entry.isDirectory() && entry.name !== "node_modules"
+          ? readsWithin({ directory: value })
+          : [
+              { kind: "read", value },
+              { kind: "read", value: directory },
+            ];
       }),
   ];
 };
@@ -46,6 +51,6 @@ export const readsOf = <Flags>({
   const filePath = target.startsWith("file://") ? fileURLToPath(target) : target;
   return FOLDER_COPY_METHODS.has(name) &&
     statSync(filePath, { throwIfNoEntry: false })?.isDirectory()
-    ? readsWithin({ directory: filePath })
+    ? readsWithin({ directory: path.resolve(filePath) })
     : [{ kind: "read", value: target }];
 };

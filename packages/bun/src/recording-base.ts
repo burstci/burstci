@@ -9,6 +9,7 @@ const storedBaseSchema = z.object({
     .extend({
       tree: z.array(z.tuple([z.string(), z.string()])),
       localPackageLinks: z.record(z.string(), z.array(z.string())),
+      readsTypes: z.boolean(),
     }),
   previous: recordSchema.optional(),
 });

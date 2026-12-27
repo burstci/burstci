@@ -113,7 +113,7 @@ export const b = () => fs.readFileSync(new URL('./data.json', import.meta.url), 
   }>([
     {
       title: "src/b.ts runs b, c, and the test that spawns",
-      append: { "src/b.ts": "// x\n" },
+      append: { "src/b.ts": "globalThis.changed = 1\n" },
       summary: "3 pass 3 skip 0 fail",
     },
     {
@@ -123,12 +123,12 @@ export const b = () => fs.readFileSync(new URL('./data.json', import.meta.url), 
     },
     {
       title: "src/a.ts runs a, c, and the test that spawns",
-      append: { "src/a.ts": "// x\n" },
+      append: { "src/a.ts": "globalThis.changed = 1\n" },
       summary: "3 pass 3 skip 0 fail",
     },
     {
       title: "a file with a generic arrow function runs a and the test that spawns",
-      append: { "src/identity.ts": "// x\n" },
+      append: { "src/identity.ts": "globalThis.changed = 1\n" },
       summary: "2 pass 4 skip 0 fail",
     },
     {

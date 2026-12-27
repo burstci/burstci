@@ -16,7 +16,7 @@ import {
 
 const ranFileSchema = z.object({
   tests: z.array(z.string()),
-  calls: z.record(z.string(), z.array(z.number().int().nonnegative())),
+  calls: z.record(z.string(), z.array(z.number().int())),
 });
 
 const readJsonFiles = ({ directory }: { directory: string }) =>

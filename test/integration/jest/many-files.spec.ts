@@ -46,7 +46,10 @@ describe("jest 30.2.0 with many test files", () => {
 
   test("runs the one changed test when thousands are skipped", () => {
     run({ mode: "all" });
-    workspace.append({ file: `${MODULE_DIRECTORY}/module7/index.js`, content: "// changed\n" });
+    workspace.append({
+      file: `${MODULE_DIRECTORY}/module7/index.js`,
+      content: "globalThis.changed = 1\n",
+    });
     const { output, tests } = run({ mode: "select" });
     expect(output).not.toContain("E2BIG");
     expect(tests).toContain(`${MODULE_DIRECTORY}/module7/index.test.js`);

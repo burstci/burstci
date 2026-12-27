@@ -1,12 +1,18 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { type FunctionMap, guarded, instrumentSource, parseJson } from "@burstci/core";
+import {
+  type FunctionMap,
+  functionMapSchema,
+  guarded,
+  instrumentSource,
+  parseJson,
+} from "@burstci/core";
 import { z } from "zod";
 
 const instrumentedSchema = z.object({
   code: z.string(),
-  functionMap: z.object({ moduleHash: z.string(), functionHashes: z.array(z.string()) }),
+  functionMap: functionMapSchema,
 });
 
 export const createInstrumentCache = ({ runDirectory }: { runDirectory: string }) => {

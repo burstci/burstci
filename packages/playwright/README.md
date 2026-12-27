@@ -56,8 +56,9 @@ When nothing is selected, the "No tests found" failure is turned into a pass.
 Test helpers such as page objects are followed by function: when a helper file changed only inside function bodies, only the test files that called one of those functions run.
 In `all` mode, burstci adds a call probe to each function through the Babel plugin hook of Playwright (`PW_TEST_SOURCE_TRANSFORM`), so errors keep pointing at your code.
 
+- Outside function bodies, changes to comments, formatting, and types select no tests, and a constant, class, or function that the file keeps to itself selects the test files that called a function using it.
 - A worker runs several test files in one process, so a test also counts the calls made by the test files that ran before it in the same worker.
-- The whole file counts when the change is outside function bodies, when the test also read the file with `fs` or started a child process, or when you set `PW_TEST_SOURCE_TRANSFORM` yourself.
+- The whole file counts when the change is to an import, an export, or a statement that runs code when the file loads, when the test also read the file with `fs` or started a child process, or when you set `PW_TEST_SOURCE_TRANSFORM` yourself.
 - A function called outside tests, such as in the global setup or in the teardown of a worker fixture, counts as called by every test.
 - Files that the config loads count as whole files. So do the records of a run of only some tests in a file (`--grep`, `test.only`, `--shard`, a run that stopped early, or a `grep` in the config).
 - On Playwright versions that load ES modules in a separate thread, helpers written as ES modules count as whole files.

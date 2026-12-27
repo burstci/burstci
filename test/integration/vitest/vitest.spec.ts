@@ -60,7 +60,7 @@ describe.each(VITEST_VERSIONS)("vitest $version", ({ version, node }) => {
   test.each<{ title: string; change: Change; tests: string[]; record?: boolean }>([
     {
       title: "src/b.ts runs b and c",
-      change: { append: { "src/b.ts": "// x\n" } },
+      change: { append: { "src/b.ts": "globalThis.changed = 1\n" } },
       tests: READING_DATA,
     },
     {

@@ -8,6 +8,8 @@ import { localPackageLinks } from "./select/local-dependencies";
 
 const RESOLVE_FIELDS = ["exports", "imports", "type", "main", "module", "name", "browser"];
 export const TSCONFIG_PATTERN = /(^|\/)[jt]sconfig[^/]*\.json$/;
+const TYPE_READERS =
+  /"(?:typia|ts-patch|ttypescript|ts-auto-mock|@nestia\/[\w-]+|@deepkit\/type(?:-compiler)?|@vue\/babel-plugin-resolve-type)"\s*:/;
 const PNPM_SECTION_PATTERN = /^(packages|snapshots):\s*$/;
 const PNPM_ENTRY_PATTERN = /^ {2}'?(\/?(@?[^@'\s]+)@([^:('\s]+))/;
 
@@ -65,6 +67,7 @@ const contentsOf = ({ root, tree }: { root: string; tree: Map<string, string> })
       packageJsonTexts.map(([filePath, text]) => [filePath, resolveFields({ text }).fields]),
     ),
     localPackageLinks: localPackageLinks({ packageJsonTexts }).links,
+    readsTypes: packageJsonTexts.some(([, text]) => TYPE_READERS.test(text)),
     tsconfigTexts: Object.fromEntries(
       filePaths
         .filter((filePath) => TSCONFIG_PATTERN.test(filePath))
@@ -76,7 +79,7 @@ const contentsOf = ({ root, tree }: { root: string; tree: Map<string, string> })
 export type Snapshot = Pick<
   RecordData,
   "pnpmVersions" | "packageJsonResolveFields" | "tsconfigTexts"
-> & { tree: Map<string, string>; localPackageLinks: Record<string, string[]> };
+> & { tree: Map<string, string>; localPackageLinks: Record<string, string[]>; readsTypes: boolean };
 
 export const takeSnapshot = ({ root }: { root: string }): { snapshot: Snapshot } => {
   const { tree } = snapshotTree({ root });

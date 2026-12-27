@@ -13,7 +13,10 @@ const calledFunctions = ({ callsList }: { callsList: CalledFunctions[] }) =>
         callsList.flatMap((calls) => Object.entries(calls)),
         ([file]) => file,
       ),
-    ].map(([file, entries]) => [file, new Set(entries.flatMap(([, indices]) => indices))]),
+    ].map(([file, entries]) => [
+      file,
+      new Set(entries.flatMap(([, indices]) => indices.filter((index) => index >= 0))),
+    ]),
   );
 
 const functionLines = ({ filePath, indices }: { filePath: string; indices: number[] }) => {
