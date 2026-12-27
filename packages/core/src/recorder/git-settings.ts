@@ -1,6 +1,7 @@
-import fs from "node:fs";
+import { existsSync, readFileSync } from "./original-fs";
 
-type SettingsFile = { settings: { name: string; value: string }[]; understood: boolean };
+export type Setting = { name: string; value: string };
+type SettingsFile = { settings: Setting[]; understood: boolean };
 
 const SETTINGS_THAT_START_NOTHING = new Set([
   "author.email",
@@ -8,7 +9,6 @@ const SETTINGS_THAT_START_NOTHING = new Set([
   "branch.merge",
   "branch.rebase",
   "branch.remote",
-  "commit.gpgsign",
   "committer.email",
   "committer.name",
   "core.abbrev",
@@ -52,11 +52,10 @@ const SETTINGS_THAT_START_NOTHING = new Set([
   "remote.pushurl",
   "remote.tagopt",
   "remote.url",
-  "tag.forcesignannotated",
-  "tag.gpgsign",
   "user.email",
   "user.name",
 ]);
+const SIGNING_SETTINGS = new Set(["commit.gpgsign", "tag.forcesignannotated", "tag.gpgsign"]);
 const REMOTE_SETTINGS = new Set(["branch.remote", "remote.pushurl", "remote.url"]);
 const SUBSECTION = /\..*\./s;
 const SECTION_START = /^(?=[^\S\n]*\[)/m;
@@ -67,8 +66,9 @@ const VALUE_LINE = /^\s*([\w-]+)\s*=\s*(?:"([^"\\]*)"|([^"\\#;]*?))\s*$/;
 const plainNameOf = ({ name }: { name: string }): string =>
   name.toLowerCase().replace(SUBSECTION, ".");
 
-export const isHarmlessSetting = ({ name }: { name: string }): boolean =>
-  SETTINGS_THAT_START_NOTHING.has(plainNameOf({ name }));
+export const isHarmlessSetting = ({ name, value }: Setting): boolean =>
+  SETTINGS_THAT_START_NOTHING.has(plainNameOf({ name })) ||
+  (SIGNING_SETTINGS.has(plainNameOf({ name })) && value === "false");
 
 export const namesRemote = ({ name }: { name: string }): boolean =>
   REMOTE_SETTINGS.has(plainNameOf({ name }));
@@ -95,6 +95,6 @@ const settingsIn = ({ text }: { text: string }): SettingsFile => {
 };
 
 export const readSettings = ({ filePath }: { filePath: string }): SettingsFile =>
-  fs.existsSync(filePath)
-    ? settingsIn({ text: fs.readFileSync(filePath, "utf8") })
+  existsSync(filePath)
+    ? settingsIn({ text: readFileSync(filePath, "utf8") })
     : { settings: [], understood: true };

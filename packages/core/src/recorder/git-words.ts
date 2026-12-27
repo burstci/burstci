@@ -3,7 +3,7 @@ import { isHarmlessSetting } from "./git-settings";
 import { SUBSTITUTED } from "./shell-command";
 
 const COMMON_FLAGS =
-  "-- -0 -1 -a -A -am -b -B -d -D -f -F -i -l -m -M -n -o -p -q -qm -r -rf -t -v -vv -w -z";
+  "-- --no-gpg-sign -0 -1 -a -A -am -b -B -d -D -f -F -i -l -m -M -n -o -p -q -qm -r -rf -t -v -vv -w -z";
 const FLAGS_OF_COMMAND: Record<string, string> = {
   add: "-u",
   branch: "-u",
@@ -42,7 +42,7 @@ const LONG_OPTIONS = new Set(
     allow-unrelated-histories always amend annotate author auto autostash bare branch cached
     commit contains count create date deepen delete depth detach diff-filter dirty dry-run
     exact-match exclude-standard exit-code ff ff-only first-parent fixed-strings follow force
-    force-with-lease format full-history get get-all get-regexp git-common-dir git-dir gpg-sign
+    force-with-lease format full-history get get-all get-regexp git-common-dir git-dir
     grep hard heads ignored initial-branch intent-to-add is-ancestor is-bare-repository
     is-inside-git-dir is-inside-work-tree is-shallow-repository left-right list local long match
     max-count merge-base merged message mirror mixed name-only name-status not numstat
@@ -74,7 +74,7 @@ const isKnownFlag = ({ word, name }: { word: string; name: string }): boolean =>
 
 export const isHarmlessCommand = ({ words: [name, ...words] }: { words: string[] }): boolean => {
   const plain = words.filter((word) => !word.startsWith("-") && !COUNT.test(word));
-  const setting = plain.find((word) => !SUBCOMMAND_OF_CONFIG.test(word));
+  const [setting, value = ""] = plain.filter((word) => !SUBCOMMAND_OF_CONFIG.test(word));
   const remotes =
     name === "clone"
       ? plain
@@ -82,7 +82,7 @@ export const isHarmlessCommand = ({ words: [name, ...words] }: { words: string[]
   return (
     Object.hasOwn(FLAGS_OF_COMMAND, name) &&
     words.every((word) => !word.startsWith("-") || isKnownFlag({ word, name })) &&
-    !(name === "config" && setting !== undefined && !isHarmlessSetting({ name: setting })) &&
+    !(name === "config" && setting !== undefined && !isHarmlessSetting({ name: setting, value })) &&
     !(
       reachesRemotes({ words: [name, ...words] }) &&
       remotes.some((url) => needsAnotherProgram({ url }))

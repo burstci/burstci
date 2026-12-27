@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { attempt, withCleanup } from "../failure";
 import { callerStack } from "./caller-frame";
+import { existsSync } from "./original-fs";
 import { SUBSTITUTED } from "./shell-command";
 
 const NODE_PROGRAMS = new Set(["node", "npx", "npm", "pnpm", "pnpx", "yarn", "tsx", "ts-node"]);
@@ -51,7 +52,7 @@ export const programFile = ({
     filePath: searchPath
       .split(path.delimiter)
       .map((directory) => path.resolve(cwd, directory, program))
-      .find((filePath) => fs.existsSync(filePath)),
+      .find((filePath) => existsSync(filePath)),
   };
 };
 

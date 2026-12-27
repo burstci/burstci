@@ -1,7 +1,7 @@
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isHarmlessSetting, namesRemote, readSettings } from "./git-settings";
+import { existsSync, readdirSync, realpathSync, statSync } from "./original-fs";
 
 const NETWORK_URL = /^https?:\/\//;
 const OTHER_URL = /^[\w+.-]+:\/\/|^[^/]+:|::/;
@@ -11,7 +11,7 @@ export const isWithin = ({ filePath, root }: { filePath: string; root: string })
   filePath === root || filePath.startsWith(root.endsWith(path.sep) ? root : `${root}${path.sep}`);
 
 const realPathOf = ({ filePath }: { filePath: string }): string => {
-  if (fs.existsSync(filePath)) return fs.realpathSync(filePath);
+  if (existsSync(filePath)) return realpathSync(filePath);
   return path.join(realPathOf({ filePath: path.dirname(filePath) }), path.basename(filePath));
 };
 
@@ -24,8 +24,8 @@ type Repository = { gitDirectory: string; top: string };
 
 export const repositoryAt = ({ directory }: { directory: string }): { found?: Repository } => {
   const nested = path.join(directory, ".git");
-  if (fs.existsSync(nested)) return { found: { gitDirectory: nested, top: directory } };
-  if (["HEAD", "objects"].every((name) => fs.existsSync(path.join(directory, name))))
+  if (existsSync(nested)) return { found: { gitDirectory: nested, top: directory } };
+  if (["HEAD", "objects"].every((name) => existsSync(path.join(directory, name))))
     return { found: { gitDirectory: directory, top: directory } };
   const parent = path.dirname(directory);
   return parent === directory ? {} : repositoryAt({ directory: parent });
@@ -51,10 +51,10 @@ const isSelfContained = ({
   const hooks = path.join(gitDirectory, "hooks");
   const inside = ["", "config", "hooks", "objects"].map((name) => path.join(gitDirectory, name));
   return (
-    fs.statSync(gitDirectory).isDirectory() &&
+    statSync(gitDirectory).isDirectory() &&
     !inside.some((filePath) => touches({ filePath, root })) &&
-    !fs.existsSync(path.join(gitDirectory, "objects/info/alternates")) &&
-    !(fs.existsSync(hooks) && fs.readdirSync(hooks).some((name) => !name.endsWith(".sample")))
+    !existsSync(path.join(gitDirectory, "objects/info/alternates")) &&
+    !(existsSync(hooks) && readdirSync(hooks).some((name) => !name.endsWith(".sample")))
   );
 };
 
@@ -72,7 +72,7 @@ export const startsNothing = ({
   const { found } = repositoryAt({ directory });
   if (found === undefined || seen.includes(found.gitDirectory)) return true;
   const { gitDirectory, top } = found;
-  if (!isSelfContained({ gitDirectory, root })) return false;
+  if (touches({ filePath: top, root }) || !isSelfContained({ gitDirectory, root })) return false;
   const { settings, understood } = readSettings({ filePath: path.join(gitDirectory, "config") });
   const remotes = settings.filter(namesRemote).map(({ value }) => value);
   return (

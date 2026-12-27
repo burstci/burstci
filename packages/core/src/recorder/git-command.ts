@@ -1,22 +1,28 @@
-import fs from "node:fs";
 import path from "node:path";
 import { coreEnvironment } from "../environment";
 import { attempt } from "../failure";
 import { parseJson } from "../parse-json";
 import {
-  gitProgram,
   isPlainSetting,
   keepsGitApart,
+  programsGitStarts,
   type StartedWith,
   startedWithSchema,
 } from "./git-environment";
 import { locationsOf, repositoryAt, startsNothing, touches } from "./git-repository";
+import type { Setting } from "./git-settings";
 import { isHarmlessCommand, mayBeComputed, reachesRemotes, redirects } from "./git-words";
 import { readsOnlyNamedFiles } from "./opaque-command";
+import { existsSync } from "./original-fs";
 
 export const gitAtStart = (): { text: string } => ({
   text: coreEnvironment.read().values.BURSTCI_GIT_AT_START ?? "",
 });
+
+const settingFrom = ({ text }: { text: string }): Setting => {
+  const [name, ...value] = text.split("=");
+  return { name, value: value.join("=") };
+};
 
 type GitCommand = { words: string[]; cwd: string; understood: boolean };
 
@@ -25,7 +31,7 @@ const withoutLeadingOptions = ({ words, cwd, understood }: GitCommand): GitComma
   if (option === "-C")
     return withoutLeadingOptions({ words: rest, cwd: path.resolve(cwd, value), understood });
   if (option !== "-c") return { words, cwd, understood };
-  const isPlain = isPlainSetting({ name: value.replace(/=.*/s, "") });
+  const isPlain = isPlainSetting(settingFrom({ text: value }));
   return withoutLeadingOptions({ words: rest, cwd, understood: understood && isPlain });
 };
 
@@ -54,7 +60,7 @@ const isFollowed = ({
     isHarmlessCommand({ words }) &&
     !words.some((word) => word.includes(root)) &&
     ![cwd, ...locations].some((filePath) => touches({ filePath, root })) &&
-    [cwd, ...locations.filter((filePath) => fs.existsSync(filePath))].every((directory) =>
+    [cwd, ...locations.filter((filePath) => existsSync(filePath))].every((directory) =>
       startsNothing({ directory, root, reachesRemotes: reachesRemotes({ words }) }),
     )
   );
@@ -73,11 +79,11 @@ const isApart = ({
   environment: NodeJS.ProcessEnv;
   startedWith: StartedWith;
 }): boolean => {
-  const { root, program } = startedWith;
+  const { root, programs } = startedWith;
   return (
     commands.length > 0 &&
-    program !== undefined &&
-    gitProgram({ environment, cwd }).program === program &&
+    programs[0] !== "" &&
+    programsGitStarts({ environment, cwd }).programs.join("\n") === programs.join("\n") &&
     keepsGitApart({ environment, startedWith }) &&
     !(
       throughShell && commands.flat().some((word) => mayBeComputed({ word }) || redirects({ word }))
