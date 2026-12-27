@@ -42,14 +42,14 @@ export const recordCommand = ({
   file,
   args,
   cwd,
-  environment = process.env,
+  environment,
 }: {
   writer: CommandWriter;
   launch: Launch;
   file: PathValue;
   args: ReadonlyArray<string>;
   cwd: string;
-  environment?: NodeJS.ProcessEnv;
+  environment?: NodeJS.ProcessEnv | null;
 }) => {
   const { parts, programs } = LAUNCHED_COMMANDS[launch]({
     file,
@@ -83,7 +83,8 @@ export const recordCommand = ({
     });
   writer.record({ kind: "exists", value: path.resolve(cwd) });
   const { opaque } = writer.silently({
-    run: () => isOpaqueCommand({ programs, cwd, searchPath: environment.PATH ?? "" }),
+    run: () =>
+      isOpaqueCommand({ programs, cwd, searchPath: (environment ?? process.env).PATH ?? "" }),
   });
   if (isUnfollowed && opaque) writer.record({ kind: "command", value: UNRECORDED_SUBPROCESS });
 };

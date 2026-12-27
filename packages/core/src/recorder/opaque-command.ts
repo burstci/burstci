@@ -78,8 +78,10 @@ const isArgumentOnly = ({ program }: { program: string }): boolean =>
 
 const UNNAMED_FILES = /[*?[\]{}$`~]|^-[^-]*[rR]|^--(?:dereference-)?(?:recursive|files)/;
 
-const isDirectory = ({ filePath }: { filePath: string }): boolean =>
-  fs.statSync(filePath, { throwIfNoEntry: false })?.isDirectory() === true;
+const isDirectory = ({ filePath }: { filePath: string }): boolean => {
+  const found = attempt({ run: () => fs.statSync(filePath, { throwIfNoEntry: false }) });
+  return found.kind === "succeeded" && found.value?.isDirectory() === true;
+};
 
 export const readsOnlyNamedFiles = ({
   programs,

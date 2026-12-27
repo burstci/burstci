@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import vm from "node:vm";
 import {
   coreEnvironment,
@@ -6,7 +7,6 @@ import {
   type PathValue,
   recordingEntry,
   reportToStandardError,
-  TRANSFORM_TARGET_PREFIX,
   UNRECORDED_SUBPROCESS,
   wrapMethod,
 } from "@burstci/core";
@@ -34,8 +34,15 @@ const recordAll = ({ kind, value }: { kind: DependencyKind; value: PathValue }) 
 const currentTests = (): string[] =>
   coreEnvironment.read().values.BURSTCI_CURRENT_TESTS?.split("\n") ?? [];
 
-const isTransforming = (): boolean =>
-  currentTests().some((test) => test.startsWith(TRANSFORM_TARGET_PREFIX));
+const transforms = new AsyncLocalStorage<string>();
+
+export const duringTransform = <Result>({
+  target,
+  run,
+}: {
+  target: string;
+  run: () => Result;
+}): Result => transforms.run(target, run);
 
 const filenameSourceSchema = z.union([
   z.string(),
@@ -78,7 +85,7 @@ const install = () => {
     directory: jestRecordingEnvironment.read().values.BURSTCI_RECORDING_DIRECTORY,
     writer: {
       record: ({ kind, value }) => {
-        if (value === UNRECORDED_SUBPROCESS && isTransforming()) return;
+        if (value === UNRECORDED_SUBPROCESS && transforms.getStore() !== undefined) return;
         recordAll({ kind, value });
       },
       silently: ({ run }) => run(),

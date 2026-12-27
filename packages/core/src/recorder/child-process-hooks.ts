@@ -81,8 +81,10 @@ const optionsIndexOf = ({
   args: ReadonlyArray<CommandArgument>;
 }): { index: number } => {
   const declared = OPTIONS_POSITION[name];
-  const argumentsOmitted =
-    declared === POSITION_AFTER_ARGUMENTS && !Array.isArray(args[POSITION_AFTER_COMMAND]);
+  const second = args[POSITION_AFTER_COMMAND];
+  const isEmpty = second === undefined || second === null;
+  const argumentsGiven = Array.isArray(second) || (isEmpty && args.length > declared);
+  const argumentsOmitted = declared === POSITION_AFTER_ARGUMENTS && !argumentsGiven;
   return { index: argumentsOmitted ? POSITION_AFTER_COMMAND : declared };
 };
 

@@ -56,11 +56,11 @@ export const normalizeDependency = ({
   root: string;
 }): NormalizedResult => {
   const { kind, filePath } = entry;
+  if (kind === "command") return kept({ dependency: { kind, value: filePath } });
   const location = locatePackage({ filePath, root });
   if (location.kind === "package")
     return kept({ dependency: { kind: "package", value: location.packageName } });
   if (location.kind === "unnamed-package") return DROPPED;
-  if (kind === "command") return kept({ dependency: { kind, value: filePath } });
   const { realPath } = realPathOrSelf({ filePath });
   const keptKind =
     (kind === "read" || kind === "module") && !fs.existsSync(filePath) ? "exists" : kind;

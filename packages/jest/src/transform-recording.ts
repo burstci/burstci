@@ -4,7 +4,7 @@ import {
   withCleanup,
   withCleanupAsync,
 } from "@burstci/core";
-import { activate, deactivate } from "./file-hooks";
+import { activate, deactivate, duringTransform } from "./file-hooks";
 import { writeRecording } from "./recording-file";
 import { createTestRecording } from "./test-recording";
 
@@ -23,8 +23,11 @@ const writeCurrentTests = () => {
   });
 };
 
-const startRecording = ({ filename }: { filename: string }) => {
-  const target = `${TRANSFORM_TARGET_PREFIX}${filename}`;
+const targetOf = ({ filename }: { filename: string }): { target: string } => ({
+  target: `${TRANSFORM_TARGET_PREFIX}${filename}`,
+});
+
+const startRecording = ({ target }: { target: string }) => {
   const recording = createTestRecording();
   activeTargets.add(target);
   writeCurrentTests();
@@ -45,7 +48,13 @@ export const recordingTransform = <Result>({
 }: {
   filename: string;
   run: () => Result;
-}): Result => withCleanup({ run, cleanup: startRecording({ filename }).finish });
+}): Result => {
+  const { target } = targetOf({ filename });
+  return withCleanup({
+    run: () => duringTransform({ target, run }),
+    cleanup: startRecording({ target }).finish,
+  });
+};
 
 export const recordingTransformAsync = <Result>({
   filename,
@@ -53,4 +62,10 @@ export const recordingTransformAsync = <Result>({
 }: {
   filename: string;
   run: () => Promise<Result>;
-}): Promise<Result> => withCleanupAsync({ run, cleanup: startRecording({ filename }).finish });
+}): Promise<Result> => {
+  const { target } = targetOf({ filename });
+  return withCleanupAsync({
+    run: () => duringTransform({ target, run }),
+    cleanup: startRecording({ target }).finish,
+  });
+};
