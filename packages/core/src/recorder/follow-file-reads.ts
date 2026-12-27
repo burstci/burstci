@@ -57,8 +57,7 @@ const wrapAll = <Owner extends object>({
         if (!isRecording() || isOpenedByReadFile({ name })) return;
         const value = pathValueSchema.safeParse(args[0]).data;
         const { text } = toPathString({ value });
-        if (text === undefined) return;
-        if (kind !== "read") {
+        if (kind !== "read" || text === undefined) {
           record({ kind, value });
           return;
         }

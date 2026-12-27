@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { attempt } from "../failure";
 
 export type FileRead = { kind: "read" | "list"; value: string };
 
@@ -19,19 +18,15 @@ const onlyWrites = <Flags>({ flags }: { flags: Flags }): boolean => {
   return typeof data === "number" ? (data & (O_WRONLY | O_RDWR)) === O_WRONLY : /[wa]/.test(data);
 };
 
-const readsWithin = ({ directory }: { directory: string }): FileRead[] => {
-  const listed = attempt({ run: () => readdirSync(directory, { withFileTypes: true }) });
-  const entries = listed.kind === "succeeded" ? listed.value : [];
-  return [
-    { kind: "list", value: directory },
-    ...entries
-      .filter(({ name }) => !UNTRACKED_DIRECTORIES.has(name))
-      .flatMap((entry): FileRead[] => {
-        const value = path.join(directory, entry.name);
-        return entry.isDirectory() ? readsWithin({ directory: value }) : [{ kind: "read", value }];
-      }),
-  ];
-};
+const readsWithin = ({ directory }: { directory: string }): FileRead[] => [
+  { kind: "list", value: directory },
+  ...readdirSync(directory, { withFileTypes: true })
+    .filter(({ name }) => !UNTRACKED_DIRECTORIES.has(name))
+    .flatMap((entry): FileRead[] => {
+      const value = path.join(directory, entry.name);
+      return entry.isDirectory() ? readsWithin({ directory: value }) : [{ kind: "read", value }];
+    }),
+];
 
 export const readsOf = <Flags>({
   name,
