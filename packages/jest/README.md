@@ -47,6 +47,8 @@ The whole file counts instead, so every test file that loaded it runs, when:
 
 - the change is outside function bodies, or in a file that is not JavaScript or TypeScript
 - the test file started a child process or worker, or also read the file with `fs`
+- something outside the test files also loaded the file, such as a custom `testEnvironment`, `globalSetup`, or the Jest config
+- Node is older than 22.15
 - `ts-jest` or `jest-preset-angular` transforms the file without `isolatedModules: true` in its options, because they check the types of the code they are given
 - coverage is enabled, in the run that recorded or in the run that selects
 - the recording run ran only some of the tests in each file (`-t`) or was interrupted

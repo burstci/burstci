@@ -9,6 +9,7 @@ const mapSchema = z.union([
   z.string().min(1),
   z.custom<object>((value) => value instanceof Object),
 ]);
+const INLINE_MAP = /\/\/# sourceMappingURL=data:application\/json[^,\n]*;base64,([\w+/=]+)\s*$/;
 const resultSchema = z.looseObject({
   code: z.string(),
   map: mapSchema.optional().catch(undefined),
@@ -42,9 +43,10 @@ export const withSourceMap = <Result>({
 }): Result => {
   const parsed = resultSchema.safeParse(result);
   if (!parsed.success) return result;
-  const { code, map } = parsed.data;
-  if (map === undefined)
-    return code === probed.code ? { ...result, map: probed.map.toString() } : result;
+  const { code } = parsed.data;
+  const inline = INLINE_MAP.exec(code)?.[1];
+  const map = parsed.data.map ?? (inline && Buffer.from(inline, "base64").toString());
+  if (!map) return code === probed.code ? { ...result, map: probed.map.toString() } : result;
   const combined = attempt({
     run: () =>
       remapping(

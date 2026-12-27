@@ -9,6 +9,7 @@ import {
 } from "@burstci/core";
 import { z } from "zod";
 import { mayMeasureCoverage } from "./coverage-option";
+import { followOutsideLoads } from "./outside-loads";
 import { isLoadingProjects, readProjectPaths } from "./project-paths";
 import { loadedJestRuntime, wrappedRuntime } from "./runtime-settings";
 import { type JestConfig, jestConfigSchema, jestEnvironment } from "./shared-state";
@@ -119,12 +120,12 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
       ...projectSettings({ project: userConfig }),
       ...globalSettings,
     };
-    if (recording)
+    if (recording) {
       jestEnvironment.write({
-        values: {
-          BURSTCI_RECORDING_DIRECTORY: recording.recordingDirectory,
-        },
+        values: { BURSTCI_RECORDING_DIRECTORY: recording.recordingDirectory },
       });
+      followOutsideLoads();
+    }
     const { file } = writeJestState({
       state: {
         root: plan.root,

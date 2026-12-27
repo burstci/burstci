@@ -47,6 +47,8 @@ GitHub Actions では、記録を残すためにテストの step の前に [bur
 
 - 変更が関数の外にある、または JavaScript・TypeScript 以外のファイルの変更
 - テストファイルが子プロセスや worker を起こした、または同じファイルを `fs` でも読んだ
+- 独自の `testEnvironment`・`globalSetup`・Jest の設定ファイルなど、テストファイルの外でも同じファイルを読み込んだ
+- Node が 22.15 より古い
 - `ts-jest` か `jest-preset-angular` が、オプションの `isolatedModules: true` なしで変換している (渡されたコードの型を調べるため)
 - 記録した回か選ぶ回で、カバレッジが有効
 - 記録した回が、ファイルの中の一部のテストだけを流した (`-t`)、または途中で止まった

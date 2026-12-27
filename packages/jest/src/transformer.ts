@@ -1,5 +1,6 @@
 import { attempt, attemptAsync } from "@burstci/core";
 import { z } from "zod";
+import { followOutsideLoads } from "./outside-loads";
 import { probedFor, withSourceMap } from "./probed-transform";
 import { recordingTransform, recordingTransformAsync } from "./transform-recording";
 
@@ -14,6 +15,8 @@ const wrapperConfigSchema = z.object({
 });
 
 const promiseSchema = z.custom<Promise<object>>((value) => value instanceof Promise);
+
+followOutsideLoads();
 
 const PASS_THROUGH = { process: (source: string) => ({ code: source }) };
 

@@ -27,11 +27,15 @@ module.exports = {
 `,
   "transformers/label.txt": "one\n",
   "transformers/text-map.js": `const { default: babelJest } = require('babel-jest')
-const { process } = babelJest.createTransformer()
+const toFunctions = () => ({ visitor: { ArrowFunctionExpression: (path) => { path.arrowFunctionToExpression() } } })
+const { process } = babelJest.createTransformer({ plugins: [toFunctions] })
 module.exports = {
   process: (source, filename, options) => {
     const { code, map } = process(source, filename, options)
-    return { code, map: JSON.stringify(map) }
+    const text = JSON.stringify(map)
+    const comment = '//# sourceMappingURL=data:application/json;charset=utf-8;base64,' + Buffer.from(text).toString('base64')
+    const lines = code.split('\\n').filter((line) => !line.startsWith('//# sourceMappingURL'))
+    return options.transformerConfig.inline ? { code: [...lines, comment].join('\\n') } : { code, map: text }
   },
 }
 `,
@@ -71,9 +75,9 @@ test('thread', async () => {
   expect(discount(2)).toBe(1)
 })
 `,
-  "test/text.test.js": `const { fail } = require('../src/cart')
+  "test/text.test.js": `const { fail, total } = require('../src/cart')
 test('text', () => {
-  expect(fail.toString()).not.toContain('__burstci')
+  expect(fail.toString() + total.toString()).not.toContain('__burstci')
   expect(Object.keys(globalThis).join()).not.toContain('__burstci')
 })
 `,

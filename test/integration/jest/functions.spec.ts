@@ -8,7 +8,7 @@ import {
 import { CART, CONFIG, FILES } from "./helpers/functions-fixture";
 
 const JEST_VERSIONS: { version: string; node: NodeVersion }[] = [
-  { version: "27.5.1", node: "oldest" },
+  { version: "27.5.1", node: "current" },
   { version: "28.1.3", node: "current" },
   { version: "29.7.0", node: "current" },
   { version: "30.2.0", node: "current" },
@@ -86,7 +86,13 @@ describe.each(JEST_VERSIONS)("jest $version functions", ({ version, node }) => {
 
   test("a change inside a one-line arrow function runs the tests that called it", () => {
     const { tests } = select({ from: "price * rate", to: "rate * price" });
-    expect(tests).toEqual([...WHOLE_FILE, "test/total.test.js"]);
+    expect(tests).toEqual([
+      "test/read.test.js",
+      "test/spawn.test.js",
+      "test/text.test.js",
+      "test/thread.test.js",
+      "test/total.test.js",
+    ]);
   });
 
   test("a change inside a function runs the tests that read its text", () => {

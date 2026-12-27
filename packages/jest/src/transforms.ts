@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { configuredTransform } from "./configured-transform";
+import { followsOutsideLoads } from "./outside-loads";
 import { resolveFromRoot } from "./resolve-from-root";
 import type { JestConfig } from "./shared-state";
 
@@ -44,7 +45,7 @@ export const wrappedTransforms = ({
   rootDir: string;
   recordingDirectory: string;
 }): { transform?: JestConfig["transform"] } => {
-  const { transform, unmatchedPattern } = configuredTransform({ project, rootDir });
+  const { transform, unmatchedPattern, babelJestFile } = configuredTransform({ project, rootDir });
   if (transform === undefined) return {};
   const wrapped = ({ settings }: { settings: object }): TransformEntry => [
     transformerCopy({ recordingDirectory }).filePath,
@@ -52,14 +53,18 @@ export const wrappedTransforms = ({
   ];
   const entries = Object.entries(transform).map(([pattern, entry]) => {
     const [name, options] = typeof entry === "string" ? [entry, {}] : entry;
-    const { resolved } = resolveFromRoot({ name, rootDir });
+    const resolved =
+      name === "babel-jest" && babelJestFile
+        ? babelJestFile
+        : resolveFromRoot({ name, rootDir }).resolved;
     return [
       pattern,
       wrapped({
         settings: {
           burstciTransformer: resolved,
           burstciOptions: options,
-          burstciAddsProbes: !checksTypes({ transformer: resolved, options, project }),
+          burstciAddsProbes:
+            followsOutsideLoads && !checksTypes({ transformer: resolved, options, project }),
         },
       }),
     ] as const;
@@ -67,6 +72,11 @@ export const wrappedTransforms = ({
   const passThrough =
     unmatchedPattern === undefined || Object.hasOwn(transform, unmatchedPattern)
       ? []
-      : [[unmatchedPattern, wrapped({ settings: { burstciAddsProbes: true } })] as const];
+      : [
+          [
+            unmatchedPattern,
+            wrapped({ settings: { burstciAddsProbes: followsOutsideLoads } }),
+          ] as const,
+        ];
   return { transform: Object.fromEntries([...entries, ...passThrough]) };
 };
