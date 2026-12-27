@@ -1,8 +1,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  applyEnvironment,
   createPlan,
+  gitAtStartEnvironment,
   gitEnvironment,
   type Mode,
   modeOptionSchema,
@@ -126,9 +126,7 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
       jestEnvironment.write({
         values: { BURSTCI_RECORDING_DIRECTORY: recording.recordingDirectory },
       });
-      applyEnvironment({
-        environment: gitEnvironment({ root: plan.root }).environment,
-      });
+      gitAtStartEnvironment.write({ values: gitEnvironment({ root: plan.root }).environment });
       followOutsideLoads();
     }
     const { file } = writeJestState({

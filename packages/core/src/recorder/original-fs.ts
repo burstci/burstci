@@ -1,3 +1,12 @@
 import fs from "node:fs";
 
-export const { existsSync, readFileSync, readdirSync, realpathSync, statSync } = fs;
+export const {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+} = fs;

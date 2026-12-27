@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { guarded } from "../failure";
-import type { DependencyEntry, DependencyKind } from "../record";
+import { type DependencyEntry, type DependencyKind, UNRECORDED_SUBPROCESS } from "../record";
 
 const PACKAGE_PATTERN = /\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?((?:@[^/]+\/)?[^/]+)\//;
 const PNPM_PACKAGE_PATTERN = /\/node_modules\/\.pnpm\/((?:@[^+/]+\+)?[^/]+?)@([^/_]+)/;
@@ -56,17 +56,19 @@ export const normalizeDependency = ({
   root: string;
 }): NormalizedResult => {
   const { kind, filePath } = entry;
+  if (kind === "command") return kept({ dependency: { kind, value: filePath } });
   const location = locatePackage({ filePath, root });
   if (location.kind === "package")
     return kept({ dependency: { kind: "package", value: location.packageName } });
   if (location.kind === "unnamed-package") return DROPPED;
-  if (kind === "command") return kept({ dependency: { kind, value: filePath } });
   const { realPath } = realPathOrSelf({ filePath });
   const keptKind =
     (kind === "read" || kind === "module") && !fs.existsSync(filePath) ? "exists" : kind;
   if (realPath === root) return kept({ dependency: { kind: keptKind, value: "." } });
   if (!realPath.startsWith(`${root}/`)) return DROPPED;
   const relativePath = realPath.slice(root.length + 1);
+  if (keptKind === "list" && relativePath === ".git")
+    return kept({ dependency: { kind: "command", value: UNRECORDED_SUBPROCESS } });
   return relativePath.startsWith(".git/")
     ? DROPPED
     : kept({ dependency: { kind: keptKind, value: relativePath } });

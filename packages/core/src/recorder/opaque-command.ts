@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { attempt, withCleanup } from "../failure";
 import { callerStack } from "./caller-frame";
-import { existsSync } from "./original-fs";
+import { closeSync, existsSync, openSync, readSync, statSync } from "./original-fs";
 import { SUBSTITUTED } from "./shell-command";
 
 const NODE_PROGRAMS = new Set(["node", "npx", "npm", "pnpm", "pnpx", "yarn", "tsx", "ts-node"]);
@@ -57,14 +57,14 @@ export const programFile = ({
 };
 
 const readHead = ({ filePath }: { filePath: string }): string => {
-  const descriptor = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+  const descriptor = openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
   return withCleanup({
     run: () => {
       const head = Buffer.alloc(SHEBANG_BYTES);
-      const length = fs.readSync(descriptor, head, 0, SHEBANG_BYTES, 0);
+      const length = readSync(descriptor, head, 0, SHEBANG_BYTES, 0);
       return head.toString("utf8", 0, length);
     },
-    cleanup: () => fs.closeSync(descriptor),
+    cleanup: () => closeSync(descriptor),
   });
 };
 
@@ -79,8 +79,10 @@ const isArgumentOnly = ({ program }: { program: string }): boolean =>
 
 const UNNAMED_FILES = /[*?[\]{}$`~]|^-[^-]*[rR]|^--(?:dereference-)?(?:recursive|files)/;
 
-const isDirectory = ({ filePath }: { filePath: string }): boolean =>
-  fs.statSync(filePath, { throwIfNoEntry: false })?.isDirectory() === true;
+const isDirectory = ({ filePath }: { filePath: string }): boolean => {
+  const found = attempt({ run: () => statSync(filePath, { throwIfNoEntry: false }) });
+  return found.kind === "succeeded" && found.value?.isDirectory() === true;
+};
 
 export const readsOnlyNamedFiles = ({
   programs,

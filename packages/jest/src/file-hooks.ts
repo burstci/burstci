@@ -1,12 +1,12 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import vm from "node:vm";
 import {
   coreEnvironment,
+  createSilence,
   followFileReads,
   installChildProcessHooks,
   type PathValue,
   recordingEntry,
-  reportToStandardError,
-  TRANSFORM_TARGET_PREFIX,
   UNRECORDED_SUBPROCESS,
   wrapMethod,
 } from "@burstci/core";
@@ -23,8 +23,10 @@ const installation: {
   toEntry?: (input: { kind: DependencyKind; value: PathValue }) => { entry?: string };
 } = { installed: false };
 
+const { silently, isSilent } = createSilence();
+
 const recordAll = ({ kind, value }: { kind: DependencyKind; value: PathValue }) => {
-  if (activeRecorders.size === 0 || !installation.toEntry) return;
+  if (activeRecorders.size === 0 || isSilent() || !installation.toEntry) return;
   const { entry } = installation.toEntry({ kind, value });
   activeRecorders.forEach((recorder) => {
     recorder.record({ entry });
@@ -34,8 +36,10 @@ const recordAll = ({ kind, value }: { kind: DependencyKind; value: PathValue }) 
 const currentTests = (): string[] =>
   coreEnvironment.read().values.BURSTCI_CURRENT_TESTS?.split("\n") ?? [];
 
-const isTransforming = (): boolean =>
-  currentTests().some((test) => test.startsWith(TRANSFORM_TARGET_PREFIX));
+const transforms = new AsyncLocalStorage<true>();
+
+export const duringTransform = <Result>({ run }: { run: () => Result }): Result =>
+  transforms.run(true, run);
 
 const filenameSourceSchema = z.union([
   z.string(),
@@ -78,11 +82,10 @@ const install = () => {
     directory: jestRecordingEnvironment.read().values.BURSTCI_RECORDING_DIRECTORY,
     writer: {
       record: ({ kind, value }) => {
-        if (value === UNRECORDED_SUBPROCESS && isTransforming()) return;
+        if (value === UNRECORDED_SUBPROCESS && transforms.getStore() !== undefined) return;
         recordAll({ kind, value });
       },
-      silently: ({ run }) => run(),
-      reportFailure: reportToStandardError,
+      silently,
       currentTests,
     },
   });

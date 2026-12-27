@@ -42,10 +42,16 @@ const FOLLOWED = {
     "const cwd = made(); fs.writeFileSync(path.join(cwd, '.gitconfig'), '# shop\\n[user]\\n\\tname = \"tea shop\"\\n'); git(repository(), ['status'], { HOME: cwd, XDG_CONFIG_HOME: cwd, GIT_CONFIG_GLOBAL: '/dev/null' })",
   merged:
     "const cwd = repository(); git(cwd, ['config', 'diff.relative', 'true']); git(cwd, ['merge', 'main'])",
+  typed: "process.env = { ...process.env, CI: true }; git(repository(), ['status'])",
   plain: "shell(repository(), 'git status && git log | cat')",
 };
 
 const UNFOLLOWED = {
+  attached: "shell(repository(), \"echo '[core] hooksPath=../hooks'>.git/config && git status\")",
+  carried:
+    "const cwd = made(); fs.cpSync('.git', path.join(cwd, '.git'), { recursive: true }); git(cwd, ['ls-files'])",
+  entered:
+    "const cwd = repository(); fs.writeFileSync(path.join(cwd, '.git/hooks/pre-commit'), '#!/bin/sh\\n', { mode: 0o755 }); fs.mkdirSync(path.join(cwd, 'shelf')); process.chdir(path.join(cwd, 'shelf')); git('.', ['status'])",
   aliased: "git(configured('[alias]\\n\\tshow = !cat\\n'), ['status'])",
   signed:
     "git(repository(), ['-c', 'commit.gpgsign=true', 'commit', '--allow-empty', '-m', 'tea'])",

@@ -4,7 +4,7 @@ import {
   withCleanup,
   withCleanupAsync,
 } from "@burstci/core";
-import { activate, deactivate } from "./file-hooks";
+import { activate, deactivate, duringTransform } from "./file-hooks";
 import { writeRecording } from "./recording-file";
 import { createTestRecording } from "./test-recording";
 
@@ -45,7 +45,11 @@ export const recordingTransform = <Result>({
 }: {
   filename: string;
   run: () => Result;
-}): Result => withCleanup({ run, cleanup: startRecording({ filename }).finish });
+}): Result =>
+  withCleanup({
+    run: () => duringTransform({ run }),
+    cleanup: startRecording({ filename }).finish,
+  });
 
 export const recordingTransformAsync = <Result>({
   filename,
@@ -53,4 +57,8 @@ export const recordingTransformAsync = <Result>({
 }: {
   filename: string;
   run: () => Promise<Result>;
-}): Promise<Result> => withCleanupAsync({ run, cleanup: startRecording({ filename }).finish });
+}): Promise<Result> =>
+  withCleanupAsync({
+    run: () => duringTransform({ run }),
+    cleanup: startRecording({ filename }).finish,
+  });

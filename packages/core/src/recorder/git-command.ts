@@ -1,5 +1,5 @@
 import path from "node:path";
-import { coreEnvironment } from "../environment";
+import { gitAtStartEnvironment } from "../environment";
 import { attempt } from "../failure";
 import { parseJson } from "../parse-json";
 import {
@@ -16,7 +16,7 @@ import { readsOnlyNamedFiles } from "./opaque-command";
 import { existsSync } from "./original-fs";
 
 export const gitAtStart = (): { text: string } => ({
-  text: coreEnvironment.read().values.BURSTCI_GIT_AT_START ?? "",
+  text: gitAtStartEnvironment.read().values.BURSTCI_GIT_AT_START,
 });
 
 const settingFrom = ({ text }: { text: string }): Setting => {
@@ -46,7 +46,7 @@ const isFollowed = ({
 }): boolean => {
   const { words, cwd, understood } = withoutLeadingOptions({
     words: given,
-    cwd: startingDirectory,
+    cwd: path.resolve(startingDirectory),
     understood: true,
   });
   const top = repositoryAt({ directory: cwd }).found?.top ?? cwd;

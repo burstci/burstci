@@ -1,9 +1,9 @@
-import fs from "node:fs";
 import path from "node:path";
 import { UNRECORDED_SUBPROCESS } from "../record";
 import { type PathValue, toPathString } from "./entry-path";
 import { isGitElsewhere } from "./git-command";
 import { isOpaqueCommand, launchedBrowser, readsOnlyNamedFiles } from "./opaque-command";
+import { existsSync } from "./original-fs";
 import { programOf, shellCommands } from "./shell-command";
 import type { Writer } from "./writer";
 
@@ -53,7 +53,7 @@ export const recordCommand = ({
   file,
   args,
   cwd,
-  environment = process.env,
+  environment,
   hasOrdinaryShell = true,
 }: {
   writer: CommandWriter;
@@ -61,7 +61,7 @@ export const recordCommand = ({
   file: PathValue;
   args: ReadonlyArray<string>;
   cwd: string;
-  environment?: NodeJS.ProcessEnv;
+  environment: NodeJS.ProcessEnv;
   hasOrdinaryShell?: boolean;
 }) => {
   const { parts, programs, commands } = LAUNCHED_COMMANDS[launch]({
@@ -69,7 +69,6 @@ export const recordCommand = ({
     text: toPathString({ value: file }).text,
     args,
   });
-  const searchPath = environment.PATH ?? "";
   const { namesItsFiles } = writer.silently({
     run: () => ({
       namesItsFiles:
@@ -99,13 +98,13 @@ export const recordCommand = ({
         typeof part === "string" && part.length <= MAXIMUM_ARGUMENT_LENGTH && !part.startsWith("-"),
     )
     .map((part) => path.resolve(cwd, part.replace(/^['"]|['"]$/g, "")))
-    .filter((filePath) => fs.existsSync(filePath))
+    .filter((filePath) => existsSync(filePath))
     .forEach((filePath) => {
       writer.record({ kind: "read", value: filePath });
     });
   writer.record({ kind: "exists", value: path.resolve(cwd) });
   const { opaque } = writer.silently({
-    run: () => isOpaqueCommand({ programs, cwd, searchPath }),
+    run: () => isOpaqueCommand({ programs, cwd, searchPath: environment.PATH ?? "" }),
   });
   if (isUnfollowed && opaque) writer.record({ kind: "command", value: UNRECORDED_SUBPROCESS });
 };

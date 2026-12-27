@@ -59,7 +59,7 @@ const SUBCOMMAND_OF_CONFIG = /^(?:get|list|set|unset)$/;
 const COMMANDS_THAT_REACH_REMOTES = new Set(["clone", "fetch", "ls-remote", "pull", "push"]);
 const REMOTE_THAT_REACHES = /^(?:prune|show|update)$/;
 const REMOTE_URL = /:\/\/|::|@.*:/;
-const REDIRECTION = /^(?:\d+|&)?[<>]/;
+const REDIRECTION = /[<>]/;
 const HARMLESS_REDIRECTION = /^(?:\d|&)?>(?:&\d|\/dev\/null)$/;
 const TEXT_A_SHELL_COMPUTES = /[$`]|^~|(?:^\/|\.\.).*[*?[{]/;
 
