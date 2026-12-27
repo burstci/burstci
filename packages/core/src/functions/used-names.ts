@@ -2,13 +2,14 @@ import { childNodes } from "./parsed-functions";
 import { valueChildren } from "./shapes";
 import { isFunctionNode, type SyntaxNode } from "./syntax";
 
-export const NAME_TYPES: ReadonlySet<string> = new Set(["Identifier", "JSXIdentifier"]);
+const NAME_TYPES: ReadonlySet<string> = new Set(["Identifier", "JSXIdentifier"]);
 const KEYED_TYPES = new Set(["Property", "MethodDefinition", "PropertyDefinition"]);
 const JSX_TYPES = new Set(["JSXElement", "JSXFragment"]);
+const JSX_MARK = "<>";
 const JSX_NAMES = ["React", "h", "Fragment", "createElement", "jsx", "jsxs"];
 const JSX_PRAGMA = /@jsx(?:Frag)?\s+([\w$]+)/g;
 
-export const isPlainKey = ({ node, child }: { node: SyntaxNode; child: SyntaxNode }): boolean =>
+const isPlainKey = ({ node, child }: { node: SyntaxNode; child: SyntaxNode }): boolean =>
   Reflect.get(node, "computed") === false &&
   ((node.type === "MemberExpression" && Reflect.get(node, "property") === child) ||
     (KEYED_TYPES.has(node.type) && Reflect.get(node, "key") === child));
@@ -51,7 +52,7 @@ export const usedNames = ({
 }): { names: ReadonlySet<string> } => {
   const namesIn = (current: SyntaxNode): string[] => [
     ...(NAME_TYPES.has(current.type) ? [String(Reflect.get(current, "name"))] : []),
-    ...(JSX_TYPES.has(current.type) ? jsxNames : []),
+    ...(JSX_TYPES.has(current.type) ? [JSX_MARK] : []),
     ...childNodes({ node: current })
       .children.filter(
         (child) =>
@@ -60,5 +61,6 @@ export const usedNames = ({
       )
       .flatMap(namesIn),
   ];
-  return { names: new Set(namesIn(node)) };
+  const names = new Set(namesIn(node));
+  return { names: names.has(JSX_MARK) ? new Set([...names, ...jsxNames]) : names };
 };

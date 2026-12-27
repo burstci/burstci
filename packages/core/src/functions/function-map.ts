@@ -1,10 +1,20 @@
 import { z } from "zod";
 import { guarded } from "../failure";
 import { textHash } from "../text-hash";
-import { type FoundFunction, parsedFunctions, parseSync } from "./parsed-functions";
+import {
+  type FoundFunction,
+  type ParsedFunctions,
+  parsedFunctions,
+  parseSync,
+} from "./parsed-functions";
 import { callInsertionsOf, type Insertion } from "./probes";
 import { shapeHash, typeNodes } from "./shapes";
-import { describedStatements, pragmasOf, statementSchema } from "./statements";
+import {
+  type DescribedStatement,
+  describedStatements,
+  pragmasOf,
+  statementSchema,
+} from "./statements";
 
 export const functionMapSchema = z.object({
   pragmaHash: z.string(),
@@ -30,49 +40,39 @@ export const functionMapOf = ({
   parsed: { program, functions, comments },
   source,
 }: {
-  parsed: ReturnType<typeof parsedFunctions>;
+  parsed: ParsedFunctions;
   source: string;
-}): FunctionMap => {
-  if (program === undefined) return NO_FUNCTIONS;
-  const { statements, keepsTypes } = describedStatements({ program, source });
+}): { functionMap: FunctionMap; described: DescribedStatement[] } => {
+  if (program === undefined) return { functionMap: NO_FUNCTIONS, described: [] };
+  const { described, keepsTypes } = describedStatements({ program, source });
   return {
-    pragmaHash: textHash({ text: pragmasOf({ comments }).pragmas.join("\n") }).hash,
-    typesHash: textHash({
-      text: typeNodes({ node: program })
-        .types.map(({ start, end }) => source.slice(start, end))
-        .join("\n"),
-    }).hash,
-    functionHashes: functions.map(({ node }) => shapeHash({ value: node.body, keepsTypes }).hash),
-    nestedCounts: functions.map(({ nestedCount }) => nestedCount),
-    statements: statements.map(({ hash, textHash: text, pure, names, exports, functionCount }) => ({
-      hash,
-      textHash: text,
-      pure,
-      names,
-      exports,
-      functionCount,
-    })),
+    described,
+    functionMap: {
+      pragmaHash: textHash({ text: pragmasOf({ comments }).pragmas.join("\n") }).hash,
+      typesHash: textHash({
+        text: [
+          ...typeNodes({ node: program }).types.map(({ start, end }) => source.slice(start, end)),
+          ...comments.map(({ value }) => value),
+        ].join("\n"),
+      }).hash,
+      functionHashes: functions.map(({ node }) => shapeHash({ value: node.body, keepsTypes }).hash),
+      nestedCounts: functions.map(({ nestedCount }) => nestedCount),
+      statements: described.map(({ statement }) => statement),
+    },
   };
 };
 
-type Replacement = { start: number; end: number; text: string };
-
-const replaced = ({
+const withInsertions = ({
   source,
-  range,
-  replacements,
+  insertions,
 }: {
   source: string;
-  range: { start: number; end: number };
-  replacements: Replacement[];
+  insertions: Insertion[];
 }): { text: string } => {
-  const ordered = [...replacements].sort((left, right) => left.start - right.start);
-  const ends = [...ordered.map(({ start }) => start), range.end];
+  const ordered = [...insertions].sort((left, right) => left.offset - right.offset);
   return {
-    text: [range.start, ...ordered.map(({ end }) => end)]
-      .map(
-        (start, index) => `${source.slice(start, ends.at(index))}${ordered.at(index)?.text ?? ""}`,
-      )
+    text: [{ offset: 0, text: "" }, ...ordered]
+      .map(({ offset, text }, index) => `${text}${source.slice(offset, ordered.at(index)?.offset)}`)
       .join(""),
   };
 };
@@ -95,16 +95,11 @@ export const instrumentSource = ({
 }): { code: string; functionMap: FunctionMap } => {
   const parsed = parsedFunctions({ filePath, source });
   const { functions } = parsed;
-  const insertions = callInsertions({ filePath, functions });
   return {
-    code: replaced({
-      source,
-      range: { start: 0, end: source.length },
-      replacements: insertions.map(({ offset, text }) => ({ start: offset, end: offset, text })),
-    }).text,
+    code: withInsertions({ source, insertions: callInsertions({ filePath, functions }) }).text,
     functionMap: guarded({
       label: `reading the functions of ${filePath} (it counts as a whole file)`,
-      run: () => functionMapOf({ parsed, source }),
+      run: () => functionMapOf({ parsed, source }).functionMap,
       fallback: NO_FUNCTIONS,
     }),
   };

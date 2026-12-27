@@ -24,6 +24,7 @@ export const bag = () => Bag
 const column = (_target: object, key: string) => { seen.push(key) }
 const track = (name: string) => () => { seen.push(name) }
 type Id = string
+declare namespace Api.V1 { interface Row { id: Id } }
 class Handler { on(@track('open') _input: string) {} }
 export class User { @column id?: Id }
 export const users = () => [seen, Handler]

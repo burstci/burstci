@@ -1,8 +1,8 @@
 import { type FunctionMap, functionMapOf } from "./function-map";
 import { matchedStatements } from "./matched-statements";
-import { parsedFunctions } from "./parsed-functions";
+import { type ParsedFunctions, parsedFunctions } from "./parsed-functions";
 import { shownIndexOf } from "./probes";
-import { describedStatements, pragmasOf } from "./statements";
+import { type DescribedStatement, pragmasOf, type Statement } from "./statements";
 import { jsxNamesOf, usedNames } from "./used-names";
 
 export type FunctionChange =
@@ -24,7 +24,7 @@ const touches = ({
 }: {
   used: ReadonlySet<string>;
   names: ReadonlySet<string>;
-}): boolean => names.size > 0 && [...used].some((name) => name === "eval" || names.has(name));
+}): boolean => [...used].some((name) => name === "eval" || names.has(name));
 
 const reachedBy = ({
   names,
@@ -41,6 +41,38 @@ const reachedBy = ({
 const staysInside = ({ pure, exports }: Pick<UsingStatement, "pure" | "exports">): boolean =>
   pure && exports.length === 0;
 
+const touchedFunctions = ({
+  changed,
+  described,
+  parsed: { functions, comments },
+}: {
+  changed: Statement[];
+  described: DescribedStatement[];
+  parsed: ParsedFunctions;
+}): { touchedIndices: ReadonlySet<number>; reached: UsingStatement[] } => {
+  const changedNames = new Set(changed.flatMap((statement) => statement.names));
+  if (changedNames.size === 0) return { touchedIndices: new Set(), reached: [] };
+  const { jsxNames } = jsxNamesOf({
+    nodes: described.map(({ node }) => node),
+    ...pragmasOf({ comments }),
+  });
+  const { names, reached } = reachedBy({
+    names: changedNames,
+    statements: described.map(({ node, statement }) => ({
+      ...statement,
+      used: usedNames({ node, jsxNames }).names,
+    })),
+  });
+  return {
+    reached,
+    touchedIndices: new Set(
+      functions.flatMap(({ node }, index) =>
+        touches({ used: usedNames({ node: node.body, jsxNames }).names, names }) ? [index] : [],
+      ),
+    ),
+  };
+};
+
 export const changedFunctions = ({
   functionMap,
   filePath,
@@ -53,7 +85,7 @@ export const changedFunctions = ({
   readsTypes: boolean;
 }): { change: FunctionChange } => {
   const parsed = parsedFunctions({ filePath, source: currentText, findsMeaninglessCode: true });
-  const current = functionMapOf({ parsed, source: currentText });
+  const { functionMap: current, described } = functionMapOf({ parsed, source: currentText });
   if (
     !parsed.program ||
     current.pragmaHash !== functionMap.pragmaHash ||
@@ -61,32 +93,19 @@ export const changedFunctions = ({
       current.typesHash !== functionMap.typesHash)
   )
     return { change: { kind: "outside" } };
-  const { statements } = describedStatements({ program: parsed.program, source: currentText });
-  const { jsxNames } = jsxNamesOf({
-    nodes: statements.map(({ node }) => node),
-    ...pragmasOf({ comments: parsed.comments }),
-  });
   const { currentIndices, rewordedIndices, changed } = matchedStatements({
     before: functionMap,
     after: current,
   });
-  const { names, reached } = reachedBy({
-    names: new Set(changed.flatMap((statement) => statement.names)),
-    statements: statements.map(({ node, ...statement }) => ({
-      ...statement,
-      used: usedNames({ node, jsxNames }).names,
-    })),
-  });
-  if (![...changed, ...reached].every(staysInside)) return { change: { kind: "outside" } };
-  const isTouched = parsed.functions.map(({ node }) =>
-    touches({ used: usedNames({ node: node.body, jsxNames }).names, names }),
-  );
+  if (!changed.every(staysInside)) return { change: { kind: "outside" } };
+  const { touchedIndices, reached } = touchedFunctions({ changed, described, parsed });
+  if (!reached.every(staysInside)) return { change: { kind: "outside" } };
   return {
     change: {
       kind: "functions",
       indices: new Set([
         ...currentIndices.flatMap((currentIndex, recordedIndex) =>
-          currentIndex === undefined || isTouched[currentIndex] ? [recordedIndex] : [],
+          currentIndex === undefined || touchedIndices.has(currentIndex) ? [recordedIndex] : [],
         ),
         ...rewordedIndices.map((index) => shownIndexOf({ index })),
       ]),

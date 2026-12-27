@@ -57,12 +57,17 @@ export const valueChildren = ({ node }: { node: object }): { children: SyntaxNod
   }).children.filter((child) => !isTypeOnly(child)),
 });
 
+const isOptional = ({ node }: { node: SyntaxNode }): boolean =>
+  Reflect.get(node, "optional") === true && !OPTIONAL_CHAIN_PARTS.has(node.type);
+
 export const typeNodes = ({ node }: { node: object }): { types: SyntaxNode[] } => {
-  const { children: values } = valueChildren({ node });
+  const values = new Set(valueChildren({ node }).children);
   return {
     types: [
-      ...childNodes({ node }).children.filter((child) => !values.includes(child)),
-      ...values.flatMap((child) => typeNodes({ node: child }).types),
+      ...childNodes({ node }).children.filter(
+        (child) => !values.has(child) || isOptional({ node: child }),
+      ),
+      ...[...values].flatMap((child) => typeNodes({ node: child }).types),
     ],
   };
 };

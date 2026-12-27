@@ -4,8 +4,9 @@ import type { SyntaxNode } from "./syntax";
 import { referencesIn } from "./used-names";
 
 export const importStates = ({ nodes }: { nodes: SyntaxNode[] }) => {
-  const users = nodes
-    .filter(({ type }) => type !== "ImportDeclaration")
+  const imports = nodes.filter(({ type }) => type === "ImportDeclaration");
+  const users = (imports.length > 0 ? nodes : [])
+    .filter((node) => !imports.includes(node))
     .map((node) => ({ node, references: referencesIn({ node }) }));
   const bound = new Set(users.flatMap(({ node }) => boundNames({ node }).names));
   const stateOf = (name: string): string[] => {

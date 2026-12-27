@@ -52,18 +52,22 @@ describe("core statements outside functions on the latest Node", () => {
     expect(changed({ from, to }).tests).toEqual(NAMES.map((name) => testOf({ name })));
   });
 
-  test("a type change runs every test of the file when a dependency reads types", () => {
+  test("a type or comment change runs every test when a dependency reads types", () => {
     latest.write({
       files: {
+        "src/shop.mts": SHOP,
         "tools/package.json": '{ "name": "tools", "devDependencies": { "typia": "13.0.2" } }\n',
       },
     });
-    expect(
-      changed({ from: "return price * RATE", to: "return price * RATE // fee" }).tests,
-    ).toEqual([]);
-    expect(changed({ from: "price: Price }", to: "price: string }" }).tests).toEqual(
-      NAMES.map((name) => testOf({ name })),
-    );
-    latest.git({ args: ["clean", "-fdq", "tools"] });
+    latest.commit();
+    run({ mode: "all" });
+    expect(run({ mode: "select" }).tests).toEqual([]);
+    [
+      { from: "price: Price }", to: "price: string }" },
+      { from: "(side: number)", to: "(side?: number)" },
+      { from: "/** Shop rates. */", to: "/** @minimum 3 */" },
+    ].forEach((edit) => {
+      expect(changed(edit).tests).toEqual(NAMES.map((name) => testOf({ name })));
+    });
   });
 });

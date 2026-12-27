@@ -37,7 +37,10 @@ type Description = {
   separable: boolean;
 };
 
-const nameOf = (node: object): string => Reflect.get(node, "name") ?? Reflect.get(node, "value");
+const nameOf = (node: object): string => {
+  const outer: object | undefined = Reflect.get(node, "left");
+  return outer ? nameOf(outer) : (Reflect.get(node, "name") ?? Reflect.get(node, "value"));
+};
 
 const declarationOf = ({
   node,
@@ -104,7 +107,7 @@ const describe = (node: SyntaxNode): Description => {
 };
 
 const isDescribedPure = ({
-  description: { node, declared, exported, values, separable },
+  description: { declared, exported, values, separable },
   scope,
 }: {
   description: Description;
@@ -112,11 +115,10 @@ const isDescribedPure = ({
 }): boolean =>
   separable &&
   (declared.length > 0 || exported.length > 0) &&
-  (node.type !== "ExportNamedDeclaration" ||
-    exported.every(({ local }) => local === undefined || scope.declared.has(local))) &&
+  exported.every(({ local }) => local === undefined || scope.declared.has(local)) &&
   values.every((value) => isPure({ node: value, scope }));
 
-export type DescribedStatement = Statement & Pick<Description, "node">;
+export type DescribedStatement = { node: SyntaxNode; statement: Statement };
 
 export const describedStatements = ({
   program,
@@ -124,7 +126,7 @@ export const describedStatements = ({
 }: {
   program: NonNullable<ParsedFunctions["program"]>;
   source: string;
-}): { statements: DescribedStatement[]; keepsTypes: boolean } => {
+}): { described: DescribedStatement[]; keepsTypes: boolean } => {
   const { children } = childNodes({ node: program });
   const keepsTypes = children.some((node) => holdsDecorator({ node }));
   const nodes = children.filter((node) => keepsTypes || !isTypeOnly(node));
@@ -136,7 +138,7 @@ export const describedStatements = ({
   const primitive = new Set<string>();
   const scope = { declared, pure, primitive };
   const { importedState } = importStates({ nodes });
-  const statements = descriptions.map((description) => {
+  const described = descriptions.map((description) => {
     const { node, exported } = description;
     const isStatementPure = isDescribedPure({ description, scope });
     if (isStatementPure)
@@ -150,15 +152,17 @@ export const describedStatements = ({
       });
     return {
       node,
-      hash: textHash({
-        text: [shapeHash({ value: node, keepsTypes }).hash, ...importedState({ node })].join(" "),
-      }).hash,
-      textHash: textHash({ text: source.slice(node.start, node.end) }).hash,
-      pure: isStatementPure,
-      names: description.declared,
-      exports: exported.map(({ name }) => name),
-      functionCount: functionNodes({ node: { node } }).functions.length,
+      statement: {
+        hash: textHash({
+          text: [shapeHash({ value: node, keepsTypes }).hash, ...importedState({ node })].join(" "),
+        }).hash,
+        textHash: textHash({ text: source.slice(node.start, node.end) }).hash,
+        pure: isStatementPure,
+        names: description.declared,
+        exports: exported.map(({ name }) => name),
+        functionCount: functionNodes({ node: { node } }).functions.length,
+      },
     };
   });
-  return { statements, keepsTypes };
+  return { described, keepsTypes };
 };
