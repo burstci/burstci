@@ -6,4 +6,4 @@
 "@burstci/core": minor
 ---
 
-Changes to comments, formatting, and types run no tests, and a change to a constant, class, or function that a file keeps to itself runs only the tests that called a function using it.
+Changes to comments, formatting, and types run no tests (type changes still do in a repository with Vue components, which turn types into props), and a change to a constant, class, or function that a file keeps to itself runs only the tests that called a function using it.

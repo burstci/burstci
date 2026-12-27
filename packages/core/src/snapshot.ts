@@ -67,7 +67,9 @@ const contentsOf = ({ root, tree }: { root: string; tree: Map<string, string> })
       packageJsonTexts.map(([filePath, text]) => [filePath, resolveFields({ text }).fields]),
     ),
     localPackageLinks: localPackageLinks({ packageJsonTexts }).links,
-    readsTypes: packageJsonTexts.some(([, text]) => TYPE_READERS.test(text)),
+    readsTypes:
+      packageJsonTexts.some(([, text]) => TYPE_READERS.test(text)) ||
+      filePaths.some((filePath) => filePath.endsWith(".vue")),
     tsconfigTexts: Object.fromEntries(
       filePaths
         .filter((filePath) => TSCONFIG_PATTERN.test(filePath))

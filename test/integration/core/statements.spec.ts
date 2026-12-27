@@ -52,13 +52,20 @@ describe("core statements outside functions on the latest Node", () => {
     expect(changed({ from, to }).tests).toEqual(NAMES.map((name) => testOf({ name })));
   });
 
-  test("a type or comment change runs every test when a dependency reads types", () => {
-    latest.write({
-      files: {
-        "src/shop.mts": SHOP,
-        "tools/package.json": '{ "name": "tools", "devDependencies": { "typia": "13.0.2" } }\n',
-      },
-    });
+  test.each([
+    {
+      reader: "a dependency",
+      file: "tools/package.json",
+      content: '{ "name": "tools", "devDependencies": { "typia": "13.0.2" } }\n',
+    },
+    {
+      reader: "a Vue component",
+      file: "tools/Shelf.vue",
+      content: '<script setup lang="ts">\ndefineProps<{ open?: boolean }>()\n</script>\n',
+    },
+  ])("a type or comment change runs every test when $reader reads types", ({ file, content }) => {
+    fs.rmSync(latest.inside({ file: "tools" }).filePath, { recursive: true, force: true });
+    latest.write({ files: { "src/shop.mts": SHOP, [file]: content } });
     latest.commit();
     run({ mode: "all" });
     expect(run({ mode: "select" }).tests).toEqual([]);
