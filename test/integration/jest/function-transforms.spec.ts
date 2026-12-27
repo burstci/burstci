@@ -70,7 +70,10 @@ describe.each(JEST_VERSIONS)("jest $version function transforms", ({ version, no
   });
 
   test("a preset burstci cannot read counts whole files", () => {
-    expect(selectedWith({ settings: "preset: '<rootDir>/hidden'" }).tests).toEqual(LOADERS);
+    const hidden = "preset: '<rootDir>/hidden',";
+    const own = `${hidden} transform: { '\\\\.js$': 'babel-jest' }`;
+    expect(selectedWith({ settings: hidden }).tests).toEqual(LOADERS);
+    expect(selectedWith({ settings: own }).tests).toEqual(CALLERS);
   });
 
   test("a transform that checks types gets the source as it is", () => {

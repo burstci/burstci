@@ -90,4 +90,11 @@ describe.each(JEST_VERSIONS)("jest $version transforms", ({ version, node, esm }
       IMPORTING_ESM_BUNDLE,
     );
   });
+
+  test.runIf(esm)("an asynchronous transform that fails on the probes gets the source", () => {
+    const { output } = run({ mode: "all", environment: { REFUSE_PROBES: "1" } });
+    const { tests } = changed({ files: { "src/esm-part.txt": "other\n" } });
+    expect(output).not.toContain("FAIL ");
+    expect(tests).toEqual(IMPORTING_ESM_BUNDLE);
+  });
 });

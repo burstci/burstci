@@ -24,6 +24,7 @@ const ASYNC_FACTORY = `import fs from 'node:fs'
 import path from 'node:path'
 const transformer = {
   processAsync: async (source, filename, { transformerConfig }) => {
+    if (source.includes('__burstci') && process.env.REFUSE_PROBES) throw new Error('refused')
     const part = (await fs.promises.readFile(path.join(path.dirname(filename), 'esm-part.txt'), 'utf8')).trim()
     return { code: 'export default ' + JSON.stringify(transformerConfig.prefix + part) }
   },
