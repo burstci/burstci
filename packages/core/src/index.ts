@@ -34,6 +34,7 @@ export {
   TRANSFORM_TARGET_PREFIX,
   UNRECORDED_SUBPROCESS,
 } from "./record";
+export { createCallRecorderOfEveryTest } from "./recorder/calls-of-every-test";
 export { COMMAND_METHODS } from "./recorder/child-process-hooks";
 export { type PathValue, pathValueSchema, recordingEntry } from "./recorder/entry-path";
 export { withRecorder } from "./recorder/node-options";

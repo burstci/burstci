@@ -31,6 +31,7 @@ const NODE_SHEBANG = /^#!.*\bnode\b/;
 const SHEBANG_BYTES = 128;
 const BROWSER_LAUNCHER = /[\\/]playwright-core[\\/]/;
 const APPLICATION_LAUNCHER = /\bElectron\.launch\b|[\\/]server[\\/]electron[\\/]/;
+
 export const launchedBrowser = (): boolean => {
   const { caller, stack } = callerStack();
   return BROWSER_LAUNCHER.test(caller) && !APPLICATION_LAUNCHER.test(stack);
@@ -122,6 +123,5 @@ export const isOpaqueCommand = ({
   cwd: string;
   searchPath: string;
 }): { opaque: boolean } => ({
-  opaque:
-    programs.some((program) => !recordable({ program, cwd, searchPath })) && !launchedBrowser(),
+  opaque: programs.some((program) => !recordable({ program, cwd, searchPath })),
 });

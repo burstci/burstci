@@ -2,7 +2,7 @@ import { parseSync } from "oxc-parser/src-js/index.js";
 import { z } from "zod";
 import { attempt } from "../failure";
 import { textHash } from "../text-hash";
-import { callInsertionsOf } from "./probes";
+import { callInsertionsOf, type Insertion } from "./probes";
 import { type FunctionNode, isFunctionNode, isSyntaxNode, type SyntaxNode } from "./syntax";
 
 export const functionMapSchema = z.object({
@@ -94,12 +94,17 @@ export const parsedFunctions = ({ filePath, source }: { filePath: string; source
       ? parsed.value.program
       : undefined;
   const functions = program ? functionNodes({ node: program }).functions : [];
-  return {
-    program,
-    functions,
-    insertions: functions.flatMap(({ node }, index) => callInsertionsOf({ filePath, node, index })),
-  };
+  return { program, functions };
 };
+
+export const callInsertions = ({
+  filePath,
+  functions,
+}: {
+  filePath: string;
+  functions: FoundFunction[];
+}): Insertion[] =>
+  functions.flatMap(({ node }, index) => callInsertionsOf({ filePath, node, index }));
 
 export const instrumentSource = ({
   filePath,
@@ -108,7 +113,8 @@ export const instrumentSource = ({
   filePath: string;
   source: string;
 }): { code: string; functionMap: FunctionMap } => {
-  const { functions, insertions } = parsedFunctions({ filePath, source });
+  const { functions } = parsedFunctions({ filePath, source });
+  const insertions = callInsertions({ filePath, functions });
   const nestedBodies = Map.groupBy(functions, ({ owner }) => owner);
   const nestedIn = ({ owner }: { owner?: FunctionNode }) =>
     (nestedBodies.get(owner) ?? []).map(bodyOf);

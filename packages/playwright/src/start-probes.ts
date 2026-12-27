@@ -1,19 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { attempt, guarded, installProbes } from "@burstci/core";
+import { createCallRecorderOfEveryTest, guarded, installProbes } from "@burstci/core";
 import { playwrightEnvironment } from "./playwright-state";
 
 const followMainProcess = ({ directory }: { directory: string }) => {
-  const seen = new Set<string>();
-  const outputFile = path.join(directory, `main-${process.pid}.jsonl`);
   installProbes({
-    recordCall: ({ filePath, index }) => {
-      const key = `${index} ${filePath}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      const line = { tests: [], dependencies: [], calls: { [filePath]: [index] } };
-      attempt({ run: () => fs.appendFileSync(outputFile, `${JSON.stringify(line)}\n`) });
-    },
+    ...createCallRecorderOfEveryTest({ directory }),
     recordLoadedSource: () => undefined,
   });
 };

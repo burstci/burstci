@@ -17,7 +17,8 @@ const objectSchema = z.custom<object>((value) => value instanceof Object);
 const blockSchema = z.custom<{ body: Node[] }>(
   (value) => value instanceof Object && Reflect.get(value, "type") === "BlockStatement",
 );
-const nodeSchema = z.looseObject({ type: z.string() });
+const isNode = (value: object | null): value is Node =>
+  typeof value === "object" && value !== null && typeof Reflect.get(value, "type") === "string";
 const functionSchema = z.looseObject({
   body: z.looseObject({
     type: z.string(),
@@ -31,7 +32,7 @@ const nodesIn = ({ node }: { node: object }): { nodes: object[] } => ({
     node,
     ...Object.values(node)
       .flat()
-      .filter((value) => nodeSchema.safeParse(value).success)
+      .filter(isNode)
       .flatMap((child) => nodesIn({ node: child }).nodes),
   ],
 });
@@ -44,6 +45,7 @@ const addProbes = ({ babel, file }: { babel: Babel; file: SourceFile }) => {
   const { calls, loads } = functionProbes({ filePath, source: file.code });
   const bodies = new Map(
     nodesIn({ node: file.ast.program }).nodes.flatMap((node) => {
+      if (!isNode(Reflect.get(node, "body"))) return [];
       const { data } = functionSchema.safeParse(node);
       return data ? [[data.body.extra?.parenStart ?? data.body.start, node] as const] : [];
     }),
