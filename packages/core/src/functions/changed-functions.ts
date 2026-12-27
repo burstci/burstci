@@ -77,11 +77,13 @@ export const changedFunctions = ({
   functionMap,
   filePath,
   currentText,
+  readsComments,
   readsTypes,
 }: {
   functionMap: FunctionMap;
   filePath: string;
   currentText: string;
+  readsComments: boolean;
   readsTypes: boolean;
 }): { change: FunctionChange } => {
   const parsed = parsedFunctions({ filePath, source: currentText, findsMeaninglessCode: true });
@@ -89,7 +91,8 @@ export const changedFunctions = ({
   if (
     !parsed.program ||
     current.pragmaHash !== functionMap.pragmaHash ||
-    ((readsTypes || TYPE_READING_CALL.test(currentText)) &&
+    (readsComments && current.commentsHash !== functionMap.commentsHash) ||
+    ((readsComments || readsTypes || TYPE_READING_CALL.test(currentText)) &&
       current.typesHash !== functionMap.typesHash)
   )
     return { change: { kind: "outside" } };
