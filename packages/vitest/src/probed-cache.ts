@@ -1,3 +1,4 @@
+import { probedSource } from "@burstci/core";
 import { z } from "zod";
 
 type DefineCacheKey = (generator: () => string | undefined) => void;
@@ -15,5 +16,6 @@ export const separateProbedCache = ({
   const define = DEFINE_METHODS.map((name) => defineSchema.safeParse(Reflect.get(context, name)))
     .flatMap(({ data }) => (data ? [data] : []))
     .at(0);
-  define?.(() => (addsProbes() ? "burstci:call-probes" : undefined));
+  const { code: probeFormat } = probedSource({ filePath: "/probed.js", source: "() => {}" });
+  define?.(() => (addsProbes() ? probeFormat : undefined));
 };
