@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { callerStack } from "./caller-frame";
 import { type PathValue, pathValueSchema, toPathString } from "./entry-path";
 import { readsOf } from "./file-reads";
 import { type MethodName, wrapMethod } from "./wrap-function";
@@ -32,6 +33,11 @@ const PROMISE_METHODS: MethodKinds<typeof fs.promises> = [
   ["readdir", "list"],
 ];
 
+const OPENED_BY_READ_FILE = /readFileSync \(node:fs:/;
+
+const isOpenedByReadFile = ({ name }: { name: string }): boolean =>
+  name === "openSync" && OPENED_BY_READ_FILE.test(callerStack().stack);
+
 const wrapAll = <Owner extends object>({
   owner,
   methods,
@@ -48,7 +54,7 @@ const wrapAll = <Owner extends object>({
       owner,
       name,
       before: ({ args }) => {
-        if (!isRecording()) return;
+        if (!isRecording() || isOpenedByReadFile({ name })) return;
         const value = pathValueSchema.safeParse(args[0]).data;
         const { text } = toPathString({ value });
         if (text === undefined) return;
