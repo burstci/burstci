@@ -37,6 +37,7 @@ export {
 export { createCallRecorderOfEveryTest } from "./recorder/calls-of-every-test";
 export { COMMAND_METHODS } from "./recorder/child-process-hooks";
 export { type PathValue, pathValueSchema, recordingEntry } from "./recorder/entry-path";
+export { followFileReads } from "./recorder/follow-file-reads";
 export { withRecorder } from "./recorder/node-options";
 export { type MethodName, wrapMethod } from "./recorder/wrap-function";
 export {

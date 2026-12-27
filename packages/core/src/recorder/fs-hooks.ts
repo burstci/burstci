@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { DependencyKind } from "../record";
 import { type PathValue, pathValueSchema, toPathString } from "./entry-path";
+import { readsOf } from "./file-reads";
 import { type MethodName, wrapMethod } from "./wrap-function";
 import type { Writer } from "./writer";
 
@@ -88,13 +89,12 @@ const recordCall = ({
     });
     return;
   }
-  if (OPEN_METHODS.has(name) && typeof second === "string" && /[wa]/.test(second)) {
-    writer.record({ kind: "write", value: text });
-    return;
-  }
-  if (kind === "write" && COPY_METHODS.has(name)) {
-    writer.record({ kind: "read", value: text });
-    writer.record({ kind: "write", value: pathValueSchema.safeParse(second).data });
+  if (COPY_METHODS.has(name) || OPEN_METHODS.has(name)) {
+    const reads = readsOf({ name, target: text, flags: second });
+    reads.forEach(writer.record);
+    if (reads.length === 0) writer.record({ kind: "write", value: text });
+    if (COPY_METHODS.has(name))
+      writer.record({ kind: "write", value: pathValueSchema.safeParse(second).data });
     return;
   }
   writer.record({ kind, value: text });
