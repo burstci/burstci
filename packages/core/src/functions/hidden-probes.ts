@@ -1,13 +1,9 @@
 import { z } from "zod";
 import { CALL_PROBE_NAME } from "./probes";
 
-const PROBE_CALL = String.raw`\(globalThis\.Reflect\.get\(globalThis,\s*"${CALL_PROBE_NAME}"\)\s*\|\|\s*globalThis\.Boolean\)\("(?:\\.|[^"\\])*",\s*\d+\)`;
+const PROBE_CALL = String.raw`\(globalThis\.Reflect\.get\(globalThis,\s*"${CALL_PROBE_NAME}"\)\s*\|\|\s*globalThis\.Boolean\)\(("(?:\\.|[^"\\])*"),\s*(\d+)\)`;
 const STATEMENT_PROBES = new RegExp(String.raw`^[ \t]*${PROBE_CALL};\n|;?${PROBE_CALL};`, "gm");
 const EXPRESSION_PROBE = new RegExp(String.raw`\(${PROBE_CALL},\s*`);
-const PROBE_ARGUMENTS = new RegExp(
-  String.raw`"${CALL_PROBE_NAME}"\)\s*\|\|\s*globalThis\.Boolean\)\(("(?:\\.|[^"\\])*"),\s*(\d+)\)`,
-  "g",
-);
 const TOKENS =
   /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|(["'])(?:\\[\s\S]|(?!\1)[^\\])*\1?|`(?:\\[\s\S]|[^\\`])*`?|[\s\S]/g;
 const DEPTH_CHANGES: Record<string, number> = { "(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1 };
@@ -40,7 +36,7 @@ const probeSchema = z.custom<(filePath: string, index: number) => void>(
 
 const recordShownFunctions = ({ text, scope }: { text: string; scope: object }) => {
   const { data: recordCall } = probeSchema.safeParse(Reflect.get(scope, CALL_PROBE_NAME));
-  [...text.matchAll(PROBE_ARGUMENTS)].forEach(([, filePath, index]) => {
+  [...text.matchAll(new RegExp(PROBE_CALL, "g"))].forEach(([, filePath, index]) => {
     recordCall?.(z.string().parse(JSON.parse(filePath)), Number(index));
   });
 };

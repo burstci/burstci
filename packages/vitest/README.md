@@ -58,6 +58,8 @@ The whole file counts instead, so every test file that loaded it runs, when:
 - the change is outside function bodies, or in a file that is not JavaScript or TypeScript, such as a `.vue` file
 - the test file started a child process or worker, or also read the file with `fs` or `?raw`
 - coverage is enabled, in the run that recorded or in the run that selects
+- the recording run ran only some of the tests in each file (`-t`, tags, or `file:line`) or stopped early
+- the file was edited while the recording run was using it
 - the project is only a config file (`projects: ["packages/*"]`) and does not use the plugin itself
 
 ## Coverage

@@ -22,7 +22,7 @@ const globalConfigSchema = z.looseObject({ testNamePattern: z.string().optional(
 const saveRecord = ({ results, globalConfig }: { results: object; globalConfig: object }) => {
   const state = jestStateSchema.parse(readJestState().state);
   const { testResults, wasInterrupted } = aggregatedResultSchema.parse(results);
-  const ranSomeTestsOfFiles =
+  const ranPartOfFiles =
     wasInterrupted || Boolean(globalConfigSchema.parse(globalConfig).testNamePattern);
   const relative = (filePath: string) => path.relative(state.root, filePath);
   const { filePath, testCount, unrecordedCount } = finishRecording({
@@ -38,9 +38,7 @@ const saveRecord = ({ results, globalConfig }: { results: object; globalConfig: 
         result.perfStats.end - result.perfStats.start,
       ]),
     ),
-    wholeFileTests: ranSomeTestsOfFiles
-      ? testResults.map((result) => relative(result.testFilePath))
-      : [],
+    ranPartOfFiles,
   });
   process.stdout.write(
     testCount === 0 && testResults.length > 0

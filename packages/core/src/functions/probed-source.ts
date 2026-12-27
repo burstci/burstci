@@ -1,8 +1,10 @@
 import MagicString, { type SourceMap } from "magic-string";
-import { instrumentSource } from "./function-map";
+import { TEST_FILE_PATTERN } from "../select/rules";
+import { textHash } from "../text-hash";
+import { parsedFunctions } from "./function-map";
+import { loadInsertionsOf } from "./probes";
 
 const SOURCE_PATTERN = /^(?!.*\/node_modules\/)\/[^?\0]*\.[cm]?[jt]sx?$/;
-const TEST_FILE_PATTERN = /[._](test|spec)\.[cm]?[jt]sx?$/;
 
 export const takesProbes = ({ filePath }: { filePath: string }): boolean =>
   SOURCE_PATTERN.test(filePath) && !TEST_FILE_PATTERN.test(filePath);
@@ -14,8 +16,9 @@ export const probedSource = ({
   filePath: string;
   source: string;
 }): { code: string; map: SourceMap } => {
-  const { insertions } = instrumentSource({ filePath, source, withLoadProbe: true });
-  const probed = insertions.reduce(
+  const { program, insertions } = parsedFunctions({ filePath, source });
+  const { hash: sourceHash } = textHash({ text: source });
+  const probed = [...insertions, ...loadInsertionsOf({ filePath, sourceHash, program })].reduce(
     (text, { offset, text: probe }) => text.appendLeft(offset, probe),
     new MagicString(source),
   );
