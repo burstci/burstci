@@ -28,7 +28,7 @@ export const coreEnvironment = defineEnvironment({
   shape: {
     BURSTCI_RECORDING_DIRECTORY: optionalText,
     BURSTCI_CURRENT_TESTS: optionalText,
-    BURSTCI_REPOSITORY_ROOT: optionalText,
+    BURSTCI_GIT_AT_START: optionalText,
     BURSTCI_RECORDER_HOOK: optionalText,
     BURSTCI_RECORDER_PLUGIN: optionalText,
     CI: optionalText,

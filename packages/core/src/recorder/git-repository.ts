@@ -1,75 +1,96 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isHarmlessSetting, namesRemote, readSettings } from "./git-settings";
 
-const RUNS_OTHER_PROGRAMS =
-  /(?:^|\[\s*)(?:(?:alias|filter|include|includeif|difftool|mergetool|submodule)\b|(?:diff|merge)(?:\s+"|\.[^\n]+\.))|askpass|command|editor|external|fsmonitor|helper|hookspath|octopus|pager|program|receivepack|template|twohead|uploadpack|worktree|\bcmd\b|\bvcs\b|::/i;
-const REWRITES_URLS = /insteadof/i;
-const REMOTE_URL = /^\s*(?:url|pushurl)\s*=\s*(.+?)\s*$/gim;
-const NETWORK_URL = /^(?:https?|ssh|git):\/\//;
-
-export const enclosingRepository = ({ directory }: { directory: string }): { root?: string } => {
-  if (fs.existsSync(path.join(directory, ".git"))) return { root: fs.realpathSync(directory) };
-  const parent = path.dirname(directory);
-  return parent === directory ? {} : enclosingRepository({ directory: parent });
-};
+const NETWORK_URL = /^https?:\/\//;
+const OTHER_URL = /^[\w+.-]+:\/\/|^[^/]+:|::/;
+const FILE_URL = /^file:\/\//;
 
 export const isWithin = ({ filePath, root }: { filePath: string; root: string }): boolean =>
-  filePath === root || filePath.startsWith(`${root}${path.sep}`);
+  filePath === root || filePath.startsWith(root.endsWith(path.sep) ? root : `${root}${path.sep}`);
 
-export const realPathOf = ({ filePath }: { filePath: string }): string => {
-  const parent = path.dirname(filePath);
+const realPathOf = ({ filePath }: { filePath: string }): string => {
   if (fs.existsSync(filePath)) return fs.realpathSync(filePath);
-  return parent === filePath
-    ? filePath
-    : path.join(realPathOf({ filePath: parent }), path.basename(filePath));
+  return path.join(realPathOf({ filePath: path.dirname(filePath) }), path.basename(filePath));
 };
 
-const gitDirectoryOf = ({ directory }: { directory: string }): { gitDirectory?: string } => {
-  const { root } = enclosingRepository({ directory });
-  if (root !== undefined) return { gitDirectory: path.join(root, ".git") };
-  return fs.existsSync(path.join(directory, "HEAD")) ? { gitDirectory: directory } : {};
+export const touches = ({ filePath, root }: { filePath: string; root: string }): boolean => {
+  const realPath = realPathOf({ filePath });
+  return isWithin({ filePath: realPath, root }) || isWithin({ filePath: root, root: realPath });
 };
 
-const localPath = ({ url, from }: { url: string; from: string }): string =>
-  url.startsWith("file://") ? fileURLToPath(url) : path.resolve(from, url);
+type Repository = { gitDirectory: string; top: string };
 
-export const mayRunOthers = ({ settings }: { settings: string }): boolean =>
-  RUNS_OTHER_PROGRAMS.test(settings);
+export const repositoryAt = ({ directory }: { directory: string }): { found?: Repository } => {
+  const nested = path.join(directory, ".git");
+  if (fs.existsSync(nested)) return { found: { gitDirectory: nested, top: directory } };
+  if (["HEAD", "objects"].every((name) => fs.existsSync(path.join(directory, name))))
+    return { found: { gitDirectory: directory, top: directory } };
+  const parent = path.dirname(directory);
+  return parent === directory ? {} : repositoryAt({ directory: parent });
+};
+
+export const locationsOf = ({ word, from }: { word: string; from: string[] }): string[] => {
+  const paths = FILE_URL.test(word)
+    ? [fileURLToPath(word)]
+    : from.map((directory) => path.resolve(directory, word));
+  return paths.flatMap((filePath) => [filePath, `${filePath}.git`]);
+};
+
+export const needsAnotherProgram = ({ url }: { url: string }): boolean =>
+  OTHER_URL.test(url) && !NETWORK_URL.test(url) && !FILE_URL.test(url);
+
+const isSelfContained = ({
+  gitDirectory,
+  root,
+}: {
+  gitDirectory: string;
+  root: string;
+}): boolean => {
+  const hooks = path.join(gitDirectory, "hooks");
+  const inside = ["", "config", "hooks", "objects"].map((name) => path.join(gitDirectory, name));
+  return (
+    fs.statSync(gitDirectory).isDirectory() &&
+    !inside.some((filePath) => touches({ filePath, root })) &&
+    !fs.existsSync(path.join(gitDirectory, "objects/info/alternates")) &&
+    !(fs.existsSync(hooks) && fs.readdirSync(hooks).some((name) => !name.endsWith(".sample")))
+  );
+};
 
 export const startsNothing = ({
   directory,
   root,
+  reachesRemotes,
   seen = [],
 }: {
   directory: string;
   root: string;
+  reachesRemotes: boolean;
   seen?: string[];
 }): boolean => {
-  const { gitDirectory } = gitDirectoryOf({ directory });
-  if (gitDirectory === undefined || seen.includes(gitDirectory)) return true;
-  const hooks = path.join(gitDirectory, "hooks");
-  const config = path.join(gitDirectory, "config");
-  if (
-    isWithin({ filePath: fs.realpathSync(gitDirectory), root }) ||
-    !fs.statSync(gitDirectory).isDirectory() ||
-    (fs.existsSync(hooks) && !fs.readdirSync(hooks).every((name) => name.endsWith(".sample")))
-  )
-    return false;
-  const text = fs.existsSync(config) ? fs.readFileSync(config, "utf8") : "";
+  const { found } = repositoryAt({ directory });
+  if (found === undefined || seen.includes(found.gitDirectory)) return true;
+  const { gitDirectory, top } = found;
+  if (!isSelfContained({ gitDirectory, root })) return false;
+  const { settings, understood } = readSettings({ filePath: path.join(gitDirectory, "config") });
+  const remotes = settings.filter(namesRemote).map(({ value }) => value);
   return (
-    !mayRunOthers({ settings: text }) &&
-    !REWRITES_URLS.test(text) &&
-    !text.includes(root) &&
-    [...text.matchAll(REMOTE_URL)]
-      .map(([, url]) => url)
-      .filter((url) => !NETWORK_URL.test(url))
-      .every((url) =>
-        startsNothing({
-          directory: localPath({ url, from: directory }),
-          root,
-          seen: [...seen, gitDirectory],
-        }),
+    understood &&
+    settings.every(isHarmlessSetting) &&
+    !(reachesRemotes && remotes.some((url) => needsAnotherProgram({ url }))) &&
+    remotes
+      .filter((url) => !NETWORK_URL.test(url) && !needsAnotherProgram({ url }))
+      .flatMap((url) => locationsOf({ word: url, from: [top] }))
+      .every(
+        (location) =>
+          !touches({ filePath: location, root }) &&
+          startsNothing({
+            directory: location,
+            root,
+            reachesRemotes,
+            seen: [...seen, gitDirectory],
+          }),
       )
   );
 };

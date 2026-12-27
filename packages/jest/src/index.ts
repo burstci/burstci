@@ -65,7 +65,7 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
     });
     reportPlan({ plan, testTool: "jest" });
     const recording = plan.shouldRecord
-      ? { ...recordingEnvironment(), ...loadedJestRuntime() }
+      ? { ...recordingEnvironment({ root: plan.root }), ...loadedJestRuntime() }
       : undefined;
     const projectSettings = ({ project }: { project: JestConfig }) => {
       const rootDir = path.resolve(directory, project.rootDir ?? userConfig.rootDir ?? ".");

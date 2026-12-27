@@ -1,134 +1,107 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { coreEnvironment } from "../environment";
 import { attempt } from "../failure";
+import { parseJson } from "../parse-json";
 import {
-  enclosingRepository,
-  isWithin,
-  mayRunOthers,
-  realPathOf,
-  startsNothing,
-} from "./git-repository";
+  gitProgram,
+  isPlainSetting,
+  keepsGitApart,
+  type StartedWith,
+  startedWithSchema,
+} from "./git-environment";
+import { locationsOf, repositoryAt, startsNothing, touches } from "./git-repository";
+import { isHarmlessCommand, mayBeComputed, reachesRemotes, redirects } from "./git-words";
 import { readsOnlyNamedFiles } from "./opaque-command";
-import { SUBSTITUTED } from "./shell-command";
 
-const FOLLOWED_COMMANDS = new Set([
-  "add",
-  "branch",
-  "cat-file",
-  "checkout",
-  "clone",
-  "commit",
-  "config",
-  "describe",
-  "diff",
-  "fetch",
-  "init",
-  "log",
-  "ls-files",
-  "ls-remote",
-  "ls-tree",
-  "merge",
-  "merge-base",
-  "mv",
-  "pull",
-  "push",
-  "remote",
-  "reset",
-  "rev-list",
-  "rev-parse",
-  "rm",
-  "show",
-  "show-ref",
-  "status",
-  "switch",
-  "symbolic-ref",
-  "tag",
-]);
-const UNFOLLOWED_WORDS =
-  /^--(?:upload-pack|receive-pack|exec|template|config|config-env|ext-diff|textconv|filters|separate-git-dir|reference|recurse-submodules|strategy|edit)\b|^ext::|[$`~]|^\d*<|^-[a-z]*[ce](?:$|\W)/;
-const CHOSEN_STRATEGY = /^-s/;
-const MERGING_COMMANDS = new Set(["merge", "pull"]);
-const PLAIN_VARIABLES =
-  /^GIT_(?:(?:AUTHOR|COMMITTER)_(?:NAME|EMAIL|DATE)|TERMINAL_PROMPT|OPTIONAL_LOCKS|CONFIG_(?:NOSYSTEM|GLOBAL|SYSTEM|COUNT|KEY_\d+|VALUE_\d+)|SSL_\w+|DEFAULT_HASH|CEILING_DIRECTORIES|MERGE_AUTOEDIT|EDITOR|PAGER|ASKPASS)$/;
-const VARIABLES_GIT_READS = /^(?:GIT_.*|HOME|XDG_CONFIG_HOME|EDITOR|VISUAL|PAGER)$/;
+export const gitAtStart = (): { text: string } => ({
+  text: coreEnvironment.read().values.BURSTCI_GIT_AT_START ?? "",
+});
 
-const { BURSTCI_REPOSITORY_ROOT: inheritedRoot } = coreEnvironment.read().values;
+type GitCommand = { words: string[]; cwd: string; understood: boolean };
 
-export const repositoryRoot =
-  inheritedRoot ?? enclosingRepository({ directory: process.cwd() }).root;
-
-const keepsToItself = ({
-  environment,
-  root,
-}: {
-  environment: NodeJS.ProcessEnv;
-  root: string;
-}): boolean =>
-  Object.entries(environment)
-    .filter(([name]) => VARIABLES_GIT_READS.test(name))
-    .every(
-      ([name, value = ""]) =>
-        !value.includes(root) &&
-        (!name.startsWith("GIT_") || PLAIN_VARIABLES.test(name)) &&
-        !(name.startsWith("GIT_CONFIG_KEY_") && mayRunOthers({ settings: value })),
-    );
-
-const pathIn = ({ word, cwd }: { word: string; cwd: string }): string =>
-  realPathOf({
-    filePath: path.resolve(cwd, word.replace(/^--?[\w-]+=/, "").replace(/^file:\/\//, "")),
-  });
+const withoutLeadingOptions = ({ words, cwd, understood }: GitCommand): GitCommand => {
+  const [option, value = "", ...rest] = words;
+  if (option === "-C")
+    return withoutLeadingOptions({ words: rest, cwd: path.resolve(cwd, value), understood });
+  if (option !== "-c") return { words, cwd, understood };
+  const isPlain = isPlainSetting({ name: value.replace(/=.*/s, "") });
+  return withoutLeadingOptions({ words: rest, cwd, understood: understood && isPlain });
+};
 
 const isFollowed = ({
-  words: [program, name, ...words],
-  programFileOf,
-  cwd,
+  words: [program, ...given],
+  cwd: startingDirectory,
   root,
 }: {
   words: string[];
-  programFileOf: (program: string) => { filePath?: string };
   cwd: string;
   root: string;
 }): boolean => {
-  const { filePath: programFile = root } = programFileOf(program);
-  const paths = [cwd, programFile, ...words].map((word) => pathIn({ word, cwd }));
+  const { words, cwd, understood } = withoutLeadingOptions({
+    words: given,
+    cwd: startingDirectory,
+    understood: true,
+  });
+  const top = repositoryAt({ directory: cwd }).found?.top ?? cwd;
+  const locations = words
+    .slice(1)
+    .map((word) => word.replace(/^--[\w-]+=/, ""))
+    .flatMap((word) => locationsOf({ word, from: [cwd, top] }));
   return (
-    path.basename(programFile) === "git" &&
-    !isWithin({ filePath: programFile, root: realPathOf({ filePath: os.tmpdir() }) }) &&
-    FOLLOWED_COMMANDS.has(name) &&
-    !words.some(
-      (word) => UNFOLLOWED_WORDS.test(word) || word.includes(SUBSTITUTED) || word.includes(root),
+    program === "git" &&
+    understood &&
+    isHarmlessCommand({ words }) &&
+    !words.some((word) => word.includes(root)) &&
+    ![cwd, ...locations].some((filePath) => touches({ filePath, root })) &&
+    [cwd, ...locations.filter((filePath) => fs.existsSync(filePath))].every((directory) =>
+      startsNothing({ directory, root, reachesRemotes: reachesRemotes({ words }) }),
+    )
+  );
+};
+
+const isApart = ({
+  commands,
+  throughShell,
+  cwd,
+  environment,
+  startedWith,
+}: {
+  commands: string[][];
+  throughShell: boolean;
+  cwd: string;
+  environment: NodeJS.ProcessEnv;
+  startedWith: StartedWith;
+}): boolean => {
+  const { root, program } = startedWith;
+  return (
+    commands.length > 0 &&
+    program !== undefined &&
+    gitProgram({ environment, cwd }).program === program &&
+    keepsGitApart({ environment, startedWith }) &&
+    !(
+      throughShell && commands.flat().some((word) => mayBeComputed({ word }) || redirects({ word }))
     ) &&
-    !(MERGING_COMMANDS.has(name) && words.some((word) => CHOSEN_STRATEGY.test(word))) &&
-    !paths.some((filePath) => isWithin({ filePath, root })) &&
-    paths
-      .filter((filePath) => fs.statSync(filePath, { throwIfNoEntry: false })?.isDirectory())
-      .every((directory) => startsNothing({ directory, root }))
+    commands.every(
+      (words) =>
+        isFollowed({ words, cwd, root }) ||
+        readsOnlyNamedFiles({ programs: words.slice(0, 1), parts: words, cwd }),
+    )
   );
 };
 
 export const isGitElsewhere = ({
-  commands,
-  programFileOf,
-  cwd,
-  environment,
+  hasOrdinaryShell,
+  ...launched
 }: {
   commands: string[][];
-  programFileOf: (program: string) => { filePath?: string };
+  throughShell: boolean;
+  hasOrdinaryShell: boolean;
   cwd: string;
   environment: NodeJS.ProcessEnv;
 }): boolean => {
-  const checked = attempt({
-    run: () =>
-      repositoryRoot !== undefined &&
-      commands.length > 0 &&
-      keepsToItself({ environment, root: repositoryRoot }) &&
-      commands.every(
-        (words) =>
-          isFollowed({ words, programFileOf, cwd, root: repositoryRoot }) ||
-          readsOnlyNamedFiles({ programs: words.slice(0, 1), parts: words, cwd }),
-      ),
-  });
+  const { value: atStart } = parseJson({ text: gitAtStart().text, schema: startedWithSchema });
+  if (atStart === undefined || !hasOrdinaryShell) return false;
+  const checked = attempt({ run: () => isApart({ ...launched, startedWith: atStart }) });
   return checked.kind === "succeeded" && checked.value;
 };

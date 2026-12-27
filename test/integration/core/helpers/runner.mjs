@@ -43,7 +43,7 @@ const runTests = async ({ projectRoot }) => {
 
   const setupPath = path.join(projectRoot, "test", "setup.mjs");
   const hasSetup = fs.existsSync(setupPath);
-  const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
+  const recording = plan.shouldRecord ? recordingEnvironment({ root: plan.root }) : undefined;
   const originalEnvironment = {
     BURSTCI_RECORDING_DIRECTORY: process.env.BURSTCI_RECORDING_DIRECTORY,
     NODE_OPTIONS: process.env.NODE_OPTIONS,

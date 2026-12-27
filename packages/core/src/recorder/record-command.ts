@@ -3,12 +3,7 @@ import path from "node:path";
 import { UNRECORDED_SUBPROCESS } from "../record";
 import { type PathValue, toPathString } from "./entry-path";
 import { isGitElsewhere } from "./git-command";
-import {
-  isOpaqueCommand,
-  launchedBrowser,
-  programFile,
-  readsOnlyNamedFiles,
-} from "./opaque-command";
+import { isOpaqueCommand, launchedBrowser, readsOnlyNamedFiles } from "./opaque-command";
 import { programOf, shellCommands } from "./shell-command";
 import type { Writer } from "./writer";
 
@@ -54,6 +49,7 @@ export const recordCommand = ({
   args,
   cwd,
   environment = process.env,
+  hasOrdinaryShell = true,
 }: {
   writer: Writer;
   launch: Launch;
@@ -61,6 +57,7 @@ export const recordCommand = ({
   args: ReadonlyArray<string>;
   cwd: string;
   environment?: NodeJS.ProcessEnv;
+  hasOrdinaryShell?: boolean;
 }) => {
   const { parts, programs, commands } = LAUNCHED_COMMANDS[launch]({
     file,
@@ -78,7 +75,8 @@ export const recordCommand = ({
         }) ||
         isGitElsewhere({
           commands,
-          programFileOf: (program) => programFile({ program, cwd, searchPath }),
+          throughShell: launch === "shell",
+          hasOrdinaryShell,
           cwd,
           environment,
         }),

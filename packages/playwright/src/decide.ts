@@ -1,6 +1,7 @@
 import path from "node:path";
 import {
   createPlan,
+  gitEnvironment,
   guarded,
   type ModeOption,
   recordingEnvironment,
@@ -36,7 +37,7 @@ const stateFromPlan = ({
 }) => {
   const { plan } = createPlan({ cwd: configDirectory, projectRoot: configDirectory, modeOption });
   reportPlan({ plan, testTool: "playwright", write: (text) => process.stderr.write(`${text}\n`) });
-  const recording = plan.shouldRecord ? recordingEnvironment() : undefined;
+  const recording = plan.shouldRecord ? recordingEnvironment({ root: plan.root }) : undefined;
   const state = playwrightStateSchema.parse({
     ...plan,
     recordingDirectory: recording?.recordingDirectory,
@@ -70,6 +71,7 @@ const prepareRecording = ({ state }: { state: PlaywrightState }) => {
       BURSTCI_RECORDER_HOOK: workerHook,
       BURSTCI_RECORDING_DIRECTORY: state.recordingDirectory,
       BURSTCI_CURRENT_TESTS: SERVER_MARK,
+      ...gitEnvironment({ root: state.root }).environment,
       BURSTCI_REPOSITORY_ROOT: state.root,
     },
   });

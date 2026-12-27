@@ -113,7 +113,7 @@ const setUp = async ({
   process.once("exit", reportReplacedReporter);
   if (plan.shouldRecord) {
     process.once("exit", finish);
-    const { recordingDirectory, environment } = recordingEnvironment();
+    const { recordingDirectory, environment } = recordingEnvironment({ root: plan.root });
     state.recordingDirectory = recordingDirectory;
     applyEnvironment({ environment: { ...environment, BURSTCI_RECORDER_PLUGIN: workerHookPath } });
     await importRecorderHere();
