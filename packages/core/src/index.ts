@@ -14,6 +14,7 @@ export {
 } from "./failure";
 export { type FunctionMap, instrumentSource, parseSync } from "./functions/function-map";
 export { hideCallProbes, stripCallProbes } from "./functions/hidden-probes";
+export { installProbes } from "./functions/install-probes";
 export { probedSource, takesProbes } from "./functions/probed-source";
 export { CALL_PROBE_NAME, callProbeOf } from "./functions/probes";
 export { headCommitSha, snapshotTree } from "./git";
@@ -33,6 +34,7 @@ export {
   TRANSFORM_TARGET_PREFIX,
   UNRECORDED_SUBPROCESS,
 } from "./record";
+export { COMMAND_METHODS } from "./recorder/child-process-hooks";
 export { type PathValue, pathValueSchema, recordingEntry } from "./recorder/entry-path";
 export { withRecorder } from "./recorder/node-options";
 export { type MethodName, wrapMethod } from "./recorder/wrap-function";

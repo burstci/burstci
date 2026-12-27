@@ -8,9 +8,10 @@ import {
   wrapMethod,
 } from "@burstci/core";
 import { z } from "zod";
+import { followStartedPrograms } from "./started-programs";
 
-type DependencyKind = "read" | "exists" | "list";
-type ActiveRecorder = { record: (input: { entry: string }) => void };
+type DependencyKind = "read" | "exists" | "list" | "module" | "command";
+type ActiveRecorder = { record: (input: { entry?: string }) => void };
 
 const activeRecorders = new Set<ActiveRecorder>();
 const installation: {
@@ -21,7 +22,6 @@ const installation: {
 const recordAll = ({ kind, value }: { kind: DependencyKind; value: PathValue }) => {
   if (activeRecorders.size === 0 || !installation.toEntry) return;
   const { entry } = installation.toEntry({ kind, value });
-  if (entry === undefined) return;
   activeRecorders.forEach((recorder) => {
     recorder.record({ entry });
   });
@@ -45,7 +45,7 @@ const install = () => {
     new Proxy(OriginalScript, {
       construct: (target, args, newTarget) => {
         recordAll({
-          kind: "read",
+          kind: "module",
           value: filenameOf({ options: filenameSourceSchema.safeParse(args[1]).data }).filename,
         });
         return Reflect.construct(target, args, newTarget);
@@ -57,10 +57,11 @@ const install = () => {
     name: "compileFunction",
     before: ({ args }) =>
       recordAll({
-        kind: "read",
+        kind: "module",
         value: filenameOf({ options: filenameSourceSchema.safeParse(args[2]).data }).filename,
       }),
   });
+  followStartedPrograms({ onStart: ({ name }) => recordAll({ kind: "command", value: name }) });
   const methods: Array<[MethodName<typeof fs>, DependencyKind]> = [
     ["readFileSync", "read"],
     ["readFile", "read"],

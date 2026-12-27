@@ -1,9 +1,10 @@
-import { constructible, withRecorder } from "@burstci/core";
+import { constructible, installProbes, withRecorder } from "@burstci/core";
 import { z } from "zod";
 import { activate, deactivate } from "./file-hooks";
 import { closeOpenRuntime, trackOpenRuntime } from "./open-runtime";
 import { writeRecording } from "./recording-file";
 import { jestRecordingEnvironment } from "./shared-state";
+import { createTestRecording } from "./test-recording";
 
 type RuntimeConstructor = new (...args: Array<object | string>) => object;
 type Runtime = { teardown: () => void };
@@ -17,6 +18,9 @@ const environmentSchema = z.looseObject({
       env: z.custom<NodeJS.ProcessEnv>((value) => typeof value === "object" && value !== null),
     }),
   }),
+});
+const sandboxSchema = z.object({
+  global: z.custom<object>((value) => typeof value === "object" && value !== null),
 });
 const runtimeConstructorSchema = z.custom<RuntimeConstructor>(
   (value) => typeof value === "function",
@@ -56,21 +60,17 @@ const createRuntime = ({ args }: { args: Array<object | string> }) => {
   const { testEnvironmentOptions } = configSchema.parse(args[0]);
   const testPath = z.string().parse(args[6]);
   const { OriginalRuntime } = loadRuntime({ file: testEnvironmentOptions.burstciRuntime });
-  const dependencies = new Set<string>();
-  const recorder = {
-    record: ({ entry }: { entry: string }) => {
-      dependencies.add(entry);
-    },
-  };
+  const recording = createTestRecording();
   const savedVariables = new Map<string, string | undefined>();
   trackOpenRuntime({
     close: () => {
-      deactivate({ recorder });
+      deactivate({ recorder: recording });
       restoreVariables({ saved: savedVariables });
     },
   });
-  activate({ recorder });
+  activate({ recorder: recording });
   const sandboxVariables = environmentSchema.parse(args[1]).global.process.env;
+  installProbes({ ...recording, scope: sandboxSchema.parse(args[1]).global });
   Object.entries(environmentVariablesFor({ testPath })).forEach(([key, value]) => {
     savedVariables.set(key, process.env[key]);
     process.env[key] = value;
@@ -82,7 +82,7 @@ const createRuntime = ({ args }: { args: Array<object | string> }) => {
     configurable: true,
     value: () => {
       closeOpenRuntime();
-      writeRecording({ testPath, dependencies });
+      writeRecording({ testPath, recording });
       Reflect.apply(teardown, runtime, []);
     },
   });

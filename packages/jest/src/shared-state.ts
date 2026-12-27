@@ -18,6 +18,9 @@ export const jestRecordingEnvironment = defineEnvironment({
 const transformEntrySchema = z.union([z.string(), z.tuple([z.string(), z.looseObject({})])]);
 
 export const jestConfigSchema = z.looseObject({
+  collectCoverage: z.boolean().optional(),
+  preset: z.string().nullish(),
+  globals: z.looseObject({ "ts-jest": z.looseObject({}).optional() }).optional(),
   transform: z.record(z.string(), transformEntrySchema).optional(),
   rootDir: z.string().optional(),
   testPathIgnorePatterns: z.array(z.string()).optional(),

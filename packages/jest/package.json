@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@burstci/core": "workspace:*",
+    "@jridgewell/remapping": "^2.3.5",
     "zod": "^4.0.0"
   },
   "peerDependencies": {

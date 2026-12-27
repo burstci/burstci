@@ -6,6 +6,7 @@ import {
 } from "@burstci/core";
 import { activate, deactivate } from "./file-hooks";
 import { writeRecording } from "./recording-file";
+import { createTestRecording } from "./test-recording";
 
 const activeTargets = new Set<string>();
 
@@ -16,28 +17,24 @@ const writeCurrentTests = () => {
     .filter(isText)
     .flatMap((text) => text.split("\n"))
     .filter((test) => !test.startsWith(TRANSFORM_TARGET_PREFIX));
+  const current = [...tests, ...activeTargets];
   coreEnvironment.write({
-    values: { BURSTCI_CURRENT_TESTS: [...tests, ...activeTargets].join("\n") },
+    values: { BURSTCI_CURRENT_TESTS: current.length > 0 ? current.join("\n") : undefined },
   });
 };
 
 const startRecording = ({ filename }: { filename: string }) => {
   const target = `${TRANSFORM_TARGET_PREFIX}${filename}`;
-  const dependencies = new Set<string>();
-  const recorder = {
-    record: ({ entry }: { entry: string }) => {
-      dependencies.add(entry);
-    },
-  };
+  const recording = createTestRecording();
   activeTargets.add(target);
   writeCurrentTests();
-  activate({ recorder });
+  activate({ recorder: recording });
   return {
     finish: () => {
-      deactivate({ recorder });
+      deactivate({ recorder: recording });
       activeTargets.delete(target);
       writeCurrentTests();
-      writeRecording({ testPath: target, dependencies });
+      writeRecording({ testPath: target, recording });
     },
   };
 };

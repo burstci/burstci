@@ -38,6 +38,22 @@ Files a custom `transform` reads while transforming a file (and files read by pr
 While recording, Jest does not reuse transformed code cached by an earlier run, so these transforms run again.
 On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before the test step so the records are kept, and set `TEST_MODE` in the workflow as in [GitHub Actions](../../README.md#github-actions).
 
+## Function-level selection
+
+When a file changed only inside function bodies, only the test files that called one of those functions run.
+In `all` mode, the wrapper adds a call probe to each function of your source files before your transform runs, and keeps the source map pointing at your code.
+
+The whole file counts instead, so every test file that loaded it runs, when:
+
+- the change is outside function bodies, or in a file that is not JavaScript or TypeScript
+- the test file started a child process or worker, or also read the file with `fs`
+- something outside the test files also loaded the file, such as a custom `testEnvironment`, `globalSetup`, or the Jest config
+- Node is older than 22.15
+- `ts-jest` or `jest-preset-angular` transforms the file without `isolatedModules: true` in its options, because they check the types of the code they are given
+- coverage is enabled, in the run that recorded or in the run that selects
+- the recording run ran only some of the tests in each file (`-t`) or was interrupted
+- the file was edited while the recording run was using it
+
 ## Known limitations
 
 - Passing `--reporters` on the CLI removes the burstci reporter, so the record cannot be saved (selection still works).
