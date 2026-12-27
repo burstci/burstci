@@ -42,6 +42,8 @@ fs.chmodSync('locked', 0o755)`,
   "test/pointer.test.mjs": copyTest({
     call: "fs.cpSync('pointer', target, { recursive: true })",
   }),
+  "test/missing.test.mjs":
+    "import { execSync } from 'node:child_process'\nexecSync('cat later/tea.txt || true')\n",
   "test/promise.test.mjs": copyTest({
     call: "await fs.promises.cp('shop', target, { recursive: true })",
   }),
@@ -96,7 +98,8 @@ describe.each(CORE_VERSIONS)("core tests that copy folders on the $name Node", (
     { file: "kitchen/node_modules/rack/index.js", name: "installed" },
     { file: "locked/key.txt", name: "locked" },
     { file: "util/types/new.txt", name: "builtin" },
-  ])("a change to $file runs the test that copied its folder", ({ file, name: copied }) => {
+    { file: "later/tea.txt", name: "missing" },
+  ])("a change to $file runs the test that used its folder", ({ file, name: copied }) => {
     expect(changed({ files: { [file]: "changed\n" } }).tests).toContain(`test/${copied}.test.mjs`);
   });
 

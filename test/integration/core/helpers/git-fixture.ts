@@ -80,6 +80,8 @@ const UNFOLLOWED = {
   edited: "git(repository(), ['commit', '--amend'], { GIT_EDITOR: 'shop-editor' })",
   encoded: "git(made(), ['clone', 'file://' + project.replace(/burstci/, '%62urstci'), '.'])",
   forgotten: "delete process.env.BURSTCI_GIT_AT_START; git(repository(), ['status'])",
+  gathered:
+    "const cwd = made(); fs.cpSync('.', cwd, { recursive: true, filter: (source) => !/node_modules|burstci/.test(source) }); git(cwd, ['ls-files'])",
   globalHook:
     "const cwd = made(); fs.writeFileSync(path.join(cwd, 'settings'), '[core]\\n\\thooksPath = hooks\\n'); git(repository(), ['status'], { GIT_CONFIG_GLOBAL: path.join(cwd, 'settings') })",
   headless:
@@ -112,6 +114,8 @@ const UNFOLLOWED = {
     "const cwd = repository(); git(cwd, ['diff', '--no-index', 'tea.txt', path.relative(cwd, path.join(project, 'src/tea.txt'))])",
   separate:
     "const cwd = made(); fs.writeFileSync(path.join(cwd, '.git'), 'gitdir: ' + repository() + '/.git\\n'); git(cwd, ['status'])",
+  shelved:
+    "const cwd = repository(); fs.writeFileSync(path.join(cwd, '.git/hooks/pre-commit'), '#!/bin/sh\\n', { mode: 0o755 }); fs.mkdirSync(path.join(cwd, 'shelf')); const link = path.join(made(), 'link'); fs.symlinkSync(path.join(cwd, 'shelf'), link); git(link, ['status'])",
   transported: "git(remote('ext::cat tea.txt'), ['fetch'])",
   through: "git(remote(configured('[core]\\n\\thooksPath = hooks\\n')), ['push'])",
 };

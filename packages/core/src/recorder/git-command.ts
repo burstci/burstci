@@ -53,7 +53,7 @@ const isFollowed = ({
   const locations = words
     .slice(1)
     .map((word) => word.replace(/^--[\w-]+=/, ""))
-    .flatMap((word) => locationsOf({ word, from: [cwd, top] }));
+    .flatMap((word) => locationsOf({ word, from: [...new Set([cwd, top])] }));
   return (
     program === "git" &&
     understood &&
@@ -106,6 +106,7 @@ export const isGitElsewhere = ({
   cwd: string;
   environment: NodeJS.ProcessEnv;
 }): boolean => {
+  if (!launched.commands.some(([program]) => program === "git")) return false;
   const { value: atStart } = parseJson({ text: gitAtStart().text, schema: startedWithSchema });
   if (atStart === undefined || !hasOrdinaryShell) return false;
   const checked = attempt({ run: () => isApart({ ...launched, startedWith: atStart }) });

@@ -22,14 +22,17 @@ export const touches = ({ filePath, root }: { filePath: string; root: string }):
 
 type Repository = { gitDirectory: string; top: string };
 
-export const repositoryAt = ({ directory }: { directory: string }): { found?: Repository } => {
+const nearestRepository = ({ directory }: { directory: string }): { found?: Repository } => {
   const nested = path.join(directory, ".git");
   if (existsSync(nested)) return { found: { gitDirectory: nested, top: directory } };
   if (["HEAD", "objects"].every((name) => existsSync(path.join(directory, name))))
     return { found: { gitDirectory: directory, top: directory } };
   const parent = path.dirname(directory);
-  return parent === directory ? {} : repositoryAt({ directory: parent });
+  return parent === directory ? {} : nearestRepository({ directory: parent });
 };
+
+export const repositoryAt = ({ directory }: { directory: string }): { found?: Repository } =>
+  nearestRepository({ directory: realPathOf({ filePath: directory }) });
 
 export const locationsOf = ({ word, from }: { word: string; from: string[] }): string[] => {
   const paths = FILE_URL.test(word)

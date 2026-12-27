@@ -54,7 +54,7 @@ export const recordCommand = ({
   args,
   cwd,
   environment,
-  hasOrdinaryShell = true,
+  hasOrdinaryShell,
 }: {
   writer: CommandWriter;
   launch: Launch;
@@ -62,7 +62,7 @@ export const recordCommand = ({
   args: ReadonlyArray<string>;
   cwd: string;
   environment: NodeJS.ProcessEnv;
-  hasOrdinaryShell?: boolean;
+  hasOrdinaryShell: boolean;
 }) => {
   const { parts, programs, commands } = LAUNCHED_COMMANDS[launch]({
     file,
@@ -92,17 +92,20 @@ export const recordCommand = ({
       kind: "command",
       value: parts.slice(0, COMMAND_WORDS).join(" ").slice(0, COMMAND_LENGTH),
     });
-  parts
+  const filePaths = parts
     .filter(
       (part): part is string =>
         typeof part === "string" && part.length <= MAXIMUM_ARGUMENT_LENGTH && !part.startsWith("-"),
     )
-    .map((part) => path.resolve(cwd, part.replace(/^['"]|['"]$/g, "")))
+    .map((part) => path.resolve(cwd, part.replace(/^['"]|['"]$/g, "")));
+  [path.resolve(cwd), ...filePaths].forEach((filePath) => {
+    writer.record({ kind: "exists", value: filePath });
+  });
+  filePaths
     .filter((filePath) => existsSync(filePath))
     .forEach((filePath) => {
       writer.record({ kind: "read", value: filePath });
     });
-  writer.record({ kind: "exists", value: path.resolve(cwd) });
   const { opaque } = writer.silently({
     run: () => isOpaqueCommand({ programs, cwd, searchPath: environment.PATH ?? "" }),
   });

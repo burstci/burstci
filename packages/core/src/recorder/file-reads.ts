@@ -3,10 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { attempt } from "../failure";
+import { readdirSync, statSync } from "./original-fs";
 
 export type FileRead = { kind: "read" | "list"; value: string };
 
-const { readdirSync, statSync } = fs;
 const { O_RDWR, O_WRONLY } = fs.constants;
 const OPEN_METHODS = new Set(["openSync", "open"]);
 const FOLDER_COPY_METHODS = new Set(["cpSync", "cp"]);

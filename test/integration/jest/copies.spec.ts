@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import { COPIED_FILE, COPIED_FILES, copyTests, writeTest } from "../../helpers/copies";
+import { COPIED_FILE, COPIED_FILES, copyTests, NEW_FILE, otherTests } from "../../helpers/copies";
 import { createWorkspace, installBurstci, ranTests } from "../../helpers/workspace";
 
 const STYLE = {
@@ -32,7 +32,7 @@ describe("jest 30.2.0 tests that open and copy files", () => {
         "notes.js": "notes\n",
         ...COPIED_FILES,
         ...TESTS,
-        ...writeTest(STYLE),
+        ...otherTests(STYLE),
       },
     });
     workspace.succeed({ command: "npm", args: ["install", "--save-dev", "jest@30.2.0"] });
@@ -50,5 +50,15 @@ describe("jest 30.2.0 tests that open and copy files", () => {
     workspace.git({ args: ["checkout", "-q", "--", "."] });
     workspace.write({ files: { "notes.js": "changed\n" } });
     expect(run({ mode: "select" })).toEqual([]);
+  });
+
+  test("a new file runs the tests that listed its folder", () => {
+    workspace.git({ args: ["checkout", "-q", "--", "."] });
+    workspace.write({ files: { [NEW_FILE]: "pot\n" } });
+    expect(run({ mode: "select" })).toEqual([
+      "test/folder.test.js",
+      "test/later.test.js",
+      "test/walked.test.js",
+    ]);
   });
 });

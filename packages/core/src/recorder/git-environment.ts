@@ -101,15 +101,17 @@ const stateOf = ({ name, value }: { name: string; value: string }): { hash: stri
     ]),
   });
 
-const startedWith = ({ root }: { root: string }): { startedWith: StartedWith } => {
+const startedWith = ({ root: givenRoot }: { root: string }): { startedWith?: StartedWith } => {
+  const root = realpathSync(givenRoot);
   const { programs } = programsGitStarts({ environment: process.env, cwd: process.cwd() });
   const isTrusted =
     !programs.some((filePath) => isWithin({ filePath, root })) &&
     !SYSTEM_SETTINGS.some((filePath) => mayMention({ filePath, root }));
+  if (!isTrusted) return {};
   return {
     startedWith: {
-      root: realpathSync(root),
-      programs: isTrusted ? programs : [""],
+      root,
+      programs,
       variables: Object.fromEntries(
         gitVariables({ environment: process.env })
           .filter(({ name, value }) => !RELOCATING_VARIABLE.test(name) && !value.includes(root))
@@ -128,7 +130,7 @@ export const gitEnvironment = ({
 }: {
   root: string;
 }): { environment: { BURSTCI_GIT_AT_START: string } } => ({
-  environment: { BURSTCI_GIT_AT_START: JSON.stringify(startedWith({ root }).startedWith) },
+  environment: { BURSTCI_GIT_AT_START: JSON.stringify(startedWith({ root }).startedWith ?? null) },
 });
 
 export const isPlainSetting = ({ name, value }: Setting): boolean =>
