@@ -14,22 +14,41 @@ ${call}
 
 const FILES = {
   "package.json": '{ "name": "fixture", "private": true, "type": "module" }\n',
-  ".gitignore": "node_modules/\n.burstci/\n",
+  ".gitignore": "/node_modules/\n.burstci/\n",
   "notes.js": "notes\n",
   "shop/tea.txt": "tea\n",
   "shop/shelf/cup.txt": "cup\n",
   "linked/pot.txt": "pot\n",
+  "kitchen/node_modules/rack/index.js": "rack\n",
+  "locked/key.txt": "key\n",
+  "pointer/first.txt": "first\n",
+  "pointer/second.txt": "second\n",
+  "util/types/list.txt": "list\n",
+  "test/builtin.test.mjs": copyTest({
+    call: "process.chdir('util')\nfs.cpSync('.', target, { recursive: true })",
+  }),
   "test/file.test.mjs": copyTest({ call: "fs.cpSync('shop/tea.txt', target)" }),
+  "test/installed.test.mjs": copyTest({
+    call: "fs.cpSync('kitchen', target, { recursive: true })",
+  }),
   "test/linked.test.mjs": copyTest({
     call: "fs.cpSync('linked', target, { recursive: true })",
+  }),
+  "test/locked.test.mjs": copyTest({
+    call: `fs.chmodSync('locked', 0)
+fs.cpSync('locked', target, { recursive: true, filter: () => false })
+fs.chmodSync('locked', 0o755)`,
+  }),
+  "test/pointer.test.mjs": copyTest({
+    call: "fs.cpSync('pointer', target, { recursive: true })",
   }),
   "test/promise.test.mjs": copyTest({
     call: "await fs.promises.cp('shop', target, { recursive: true })",
   }),
   "test/sync.test.mjs": copyTest({ call: "fs.cpSync('shop', target, { recursive: true })" }),
 };
-const LINK_TEST = "test/linked.test.mjs";
-const FOLDER_TESTS = [LINK_TEST, "test/promise.test.mjs", "test/sync.test.mjs"];
+const LINKING_TESTS = ["test/installed.test.mjs", "test/linked.test.mjs", "test/pointer.test.mjs"];
+const FOLDER_TESTS = [...LINKING_TESTS, "test/promise.test.mjs", "test/sync.test.mjs"];
 
 describe.each(CORE_VERSIONS)("core tests that copy folders on the $name Node", ({ name, node }) => {
   const { workspace, runner, changed } = createCoreSession({ name: `core-copies-${name}`, node });
@@ -38,6 +57,7 @@ describe.each(CORE_VERSIONS)("core tests that copy folders on the $name Node", (
     workspace.reset();
     workspace.write({ files: { "runner.mjs": fs.readFileSync(RUNNER, "utf8"), ...FILES } });
     fs.symlinkSync("..", workspace.inside({ file: "linked/loop" }).filePath);
+    fs.symlinkSync("first.txt", workspace.inside({ file: "pointer/current.txt" }).filePath);
     installBurstci({ workspace, packages: ["core"] });
     workspace.commit();
     runner({ mode: "all" });
@@ -48,7 +68,7 @@ describe.each(CORE_VERSIONS)("core tests that copy folders on the $name Node", (
   });
 
   test("a folder that holds a link to its parent is recorded", () => {
-    expect(changed({ files: { "linked/pot.txt": "kettle\n" } }).tests).toEqual([LINK_TEST]);
+    expect(changed({ files: { "linked/pot.txt": "kettle\n" } }).tests).toEqual(LINKING_TESTS);
   });
 
   test("a new file in a copied folder runs the tests that copied it", () => {
@@ -62,7 +82,23 @@ describe.each(CORE_VERSIONS)("core tests that copy folders on the $name Node", (
     ]);
   });
 
-  test("a change to another file runs only the test that copied a link to it", () => {
-    expect(changed({ files: { "notes.js": "changed\n" } }).tests).toEqual(["test/linked.test.mjs"]);
+  test("a link in a copied folder that points elsewhere runs the test that copied it", () => {
+    const link = workspace.inside({ file: "pointer/current.txt" }).filePath;
+    fs.rmSync(link);
+    fs.symlinkSync("second.txt", link);
+    expect(changed({}).tests).toContain("test/pointer.test.mjs");
+  });
+
+  test.each([
+    { file: "kitchen/node_modules/rack/index.js", name: "installed" },
+    { file: "locked/key.txt", name: "locked" },
+    { file: "util/types/new.txt", name: "builtin" },
+  ])("a change to $file runs the test that copied its folder", ({ file, name: copied }) => {
+    expect(changed({ files: { [file]: "changed\n" } }).tests).toContain(`test/${copied}.test.mjs`);
+  });
+
+  test("a change to another file runs only tests that copied links or packages", () => {
+    const { tests } = changed({ files: { "notes.js": "changed\n" } });
+    expect(tests.filter((file) => !LINKING_TESTS.includes(file))).toEqual([]);
   });
 });
