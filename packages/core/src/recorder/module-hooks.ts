@@ -75,7 +75,7 @@ const patchCommonJsResolve = ({ writer }: { writer: Writer }) => {
     "_resolveFilename",
     function (this: object, ...args: Parameters<ResolveFilename>) {
       const resolved = Reflect.apply(resolveFilename, this, args);
-      writer.record({ kind: "read", value: resolved });
+      writer.record({ kind: "module", value: resolved });
       return resolved;
     },
   );

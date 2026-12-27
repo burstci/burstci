@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { UNRECORDED_SUBPROCESS } from "../record";
 import { type PathValue, toPathString } from "./entry-path";
-import { isOpaqueCommand, readsOnlyNamedFiles } from "./opaque-command";
+import { isOpaqueCommand, launchedBrowser, readsOnlyNamedFiles } from "./opaque-command";
 import { programOf, shellCommands } from "./shell-command";
 import type { Writer } from "./writer";
 
@@ -60,7 +60,7 @@ export const recordCommand = ({
       }),
     }),
   });
-  if (!namesItsFiles)
+  if (!namesItsFiles && !launchedBrowser())
     writer.record({
       kind: "command",
       value: parts.slice(0, COMMAND_WORDS).join(" ").slice(0, COMMAND_LENGTH),

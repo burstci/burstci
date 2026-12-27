@@ -23,6 +23,15 @@ const compileSchema = z.custom<(content: string, filename: string) => object>(
   (value) => typeof value === "function",
 );
 
+const MODULE_READER =
+  /[\\/]playwright[\\/]lib[\\/](transform|common)[\\/]|node:internal\/modules\//;
+const RECORDER_FRAME = /[\\/]@burstci[\\/]/;
+
+const isModuleRead = (): boolean => {
+  const [, ...frames] = String(new Error().stack).split("\n");
+  return MODULE_READER.test(frames.find((frame) => !RECORDER_FRAME.test(frame)) ?? "");
+};
+
 const install = ({ directory }: { directory: string }) => {
   playwrightEnvironment.write({ values: { BURSTCI_CURRENT_TESTS: undefined } });
   const tests: { last?: string } = {};
@@ -55,6 +64,7 @@ const install = ({ directory }: { directory: string }) => {
   const originalCompile = compileSchema.parse(Reflect.get(prototype, "_compile"));
   Reflect.set(prototype, "_compile", function (this: Module, content: string, filename: string) {
     const isGlobals = GLOBALS_FILE_PATTERN.test(filename);
+    if (isGlobals) activeRecorder().recorder?.writer.followModuleReads({ isModuleRead });
     const compiled = isGlobals ? content.replace(SET_CURRENT_TEST_INFO, INJECTED_CALL) : content;
     return Reflect.apply(originalCompile, this, [compiled, filename]);
   });

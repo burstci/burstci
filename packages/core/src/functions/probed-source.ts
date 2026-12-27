@@ -2,12 +2,24 @@ import MagicString, { type SourceMap } from "magic-string";
 import { TEST_FILE_PATTERN } from "../select/rules";
 import { textHash } from "../text-hash";
 import { parsedFunctions } from "./function-map";
-import { loadInsertionsOf } from "./probes";
+import { callProbeOf, loadInsertionsOf, loadProbeOf } from "./probes";
 
 const SOURCE_PATTERN = /^(?!.*\/node_modules\/)\/[^?\0]*\.[cm]?[jt]sx?$/;
 
 export const takesProbes = ({ filePath }: { filePath: string }): boolean =>
   SOURCE_PATTERN.test(filePath) && !TEST_FILE_PATTERN.test(filePath);
+
+export const functionProbes = ({ filePath, source }: { filePath: string; source: string }) => {
+  const { program, functions } = parsedFunctions({ filePath, source });
+  const { hash: sourceHash } = textHash({ text: source });
+  return {
+    calls: functions.map(({ node }, index) => ({
+      bodyStart: node.body.start,
+      probe: callProbeOf({ filePath, index }),
+    })),
+    loads: program ? [loadProbeOf({ filePath, sourceHash })] : [],
+  };
+};
 
 export const probedSource = ({
   filePath,

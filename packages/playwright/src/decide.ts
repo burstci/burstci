@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import {
   createPlan,
@@ -61,8 +62,17 @@ const prepareRecording = ({ state }: { state: PlaywrightState }) => {
   if (!state.shouldRecord || !state.recordingDirectory) return;
   const workerHook = path.join(__dirname, "worker-hook.js");
   const { values } = playwrightEnvironment.read();
+  const plugin = path.join(state.recordingDirectory, "probe-plugin.js");
+  fs.writeFileSync(
+    plugin,
+    `module.exports = require(${JSON.stringify(path.join(__dirname, "probe-plugin.js"))});\n`,
+  );
+  require(plugin);
   playwrightEnvironment.write({
     values: {
+      ...(values.PW_TEST_SOURCE_TRANSFORM
+        ? {}
+        : { PW_TEST_SOURCE_TRANSFORM: plugin, PW_TEST_SOURCE_TRANSFORM_SCOPE: state.root }),
       NODE_OPTIONS: withRecorder({ nodeOptions: values.NODE_OPTIONS }).nodeOptions,
       BURSTCI_RECORDER_HOOK: workerHook,
       BURSTCI_RECORDING_DIRECTORY: state.recordingDirectory,

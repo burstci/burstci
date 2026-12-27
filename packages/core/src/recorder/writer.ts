@@ -65,6 +65,8 @@ export const createWriter = ({ directory }: { directory: string }) => {
   const pendingSourceHashes = new Map<string, string>();
   const pendingFunctionMaps = new Map<string, FunctionMap>();
 
+  const moduleReads: { isModuleRead?: () => boolean } = {};
+
   const flush = () => {
     if (
       state.closed ||
@@ -104,7 +106,10 @@ export const createWriter = ({ directory }: { directory: string }) => {
   };
 
   const record = ({ kind, value }: { kind: DependencyKind; value: PathValue }) => {
-    const { entry } = recordingEntry({ kind, value });
+    const { entry } = recordingEntry({
+      kind: kind === "read" && moduleReads.isModuleRead?.() ? "module" : kind,
+      value,
+    });
     if (state.closed || state.silentDepth > 0 || entry === undefined || seen.has(entry)) return;
     seen.add(entry);
     pending.add(entry);
@@ -163,6 +168,10 @@ export const createWriter = ({ directory }: { directory: string }) => {
     state.tests = next;
   };
 
+  const followModuleReads = ({ isModuleRead }: { isModuleRead: () => boolean }) => {
+    moduleReads.isModuleRead = isModuleRead;
+  };
+
   const close = () => {
     flush();
     state.closed = true;
@@ -178,6 +187,7 @@ export const createWriter = ({ directory }: { directory: string }) => {
     flush,
     close,
     switchTests,
+    followModuleReads,
     reportFailure,
     currentTests: () => state.tests,
   };

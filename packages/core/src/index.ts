@@ -15,7 +15,7 @@ export {
 export { type FunctionMap, instrumentSource, parseSync } from "./functions/function-map";
 export { hideCallProbes, stripCallProbes } from "./functions/hidden-probes";
 export { installProbes } from "./functions/install-probes";
-export { probedSource, takesProbes } from "./functions/probed-source";
+export { functionProbes, probedSource, takesProbes } from "./functions/probed-source";
 export { CALL_PROBE_NAME, callProbeOf } from "./functions/probes";
 export { headCommitSha, snapshotTree } from "./git";
 export { parseJson } from "./parse-json";

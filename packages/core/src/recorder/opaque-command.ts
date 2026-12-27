@@ -32,7 +32,7 @@ const BROWSER_LAUNCHER = /[\\/]playwright-core[\\/]/;
 const APPLICATION_LAUNCHER = /\bElectron\.launch\b|[\\/]server[\\/]electron[\\/]/;
 const STACK_DEPTH = 50;
 
-const launchedBrowser = (): boolean => {
+export const launchedBrowser = (): boolean => {
   const limit = Error.stackTraceLimit;
   Error.stackTraceLimit = STACK_DEPTH;
   const stack = String(new Error().stack);

@@ -51,6 +51,16 @@ On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before 
 When selecting, skipped test files are added to each project's `grepInvert` (setup projects are never narrowed).
 When nothing is selected, the "No tests found" failure is turned into a pass.
 
+## Function-level selection
+
+Test helpers such as page objects are followed by function: when a helper file changed only inside function bodies, only the test files that called one of those functions run.
+In `all` mode, burstci adds a call probe to each function through the Babel plugin hook of Playwright (`PW_TEST_SOURCE_TRANSFORM`), so errors keep pointing at your code.
+
+- A worker runs several test files in one process, so a test also counts the calls made by the test files that ran before it in the same worker.
+- The whole file counts when the change is outside function bodies, when the test also read the file with `fs` or started a child process, or when you set `PW_TEST_SOURCE_TRANSFORM` yourself.
+- On Playwright versions that load ES modules in a separate thread, helpers written as ES modules count as whole files.
+- Page scripts and the server are followed by file, not by function.
+
 ## Limitations
 
 - Passing `--reporter` on the CLI replaces the reporters from the config, so the record cannot be saved (selection still works).
