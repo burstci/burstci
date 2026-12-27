@@ -10,22 +10,14 @@ export const childNodes = ({ node }: { node: object }): { children: SyntaxNode[]
     .filter((value) => typeof value === "object" && isSyntaxNode(value)),
 });
 
-export type FoundFunction = { node: FunctionNode; owner?: FunctionNode };
+export type FoundFunction = { node: FunctionNode; nestedCount: number };
 
-export const functionNodes = ({
-  node,
-  owner,
-}: {
-  node: object;
-  owner?: FunctionNode;
-}): { functions: FoundFunction[] } => ({
+export const functionNodes = ({ node }: { node: object }): { functions: FoundFunction[] } => ({
   functions: childNodes({ node }).children.flatMap((child) => {
-    const childOwner =
-      isSyntaxNode(node) && isFunctionNode(node) && child === node.body ? node : owner;
-    return [
-      ...(isFunctionNode(child) ? [{ node: child, owner: childOwner }] : []),
-      ...functionNodes({ node: child, owner: childOwner }).functions,
-    ];
+    const { functions } = functionNodes({ node: child });
+    return isFunctionNode(child)
+      ? [{ node: child, nestedCount: functions.length }, ...functions]
+      : functions;
   }),
 });
 

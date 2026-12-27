@@ -8,6 +8,7 @@ import { describedStatements, pragmasOf, statementSchema } from "./statements";
 export const functionMapSchema = z.object({
   pragmaHash: z.string(),
   functionHashes: z.array(z.string()),
+  nestedCounts: z.array(z.number().int().nonnegative()),
   statements: z.array(statementSchema),
 });
 
@@ -20,11 +21,13 @@ export const functionMapOf = ({
 }: {
   parsed: ReturnType<typeof parsedFunctions>;
 }): FunctionMap => {
-  if (program === undefined) return { pragmaHash: "", functionHashes: [], statements: [] };
+  if (program === undefined)
+    return { pragmaHash: "", functionHashes: [], nestedCounts: [], statements: [] };
   const { statements, keepsTypes } = describedStatements({ program });
   return {
     pragmaHash: textHash({ text: pragmasOf({ comments }).pragmas.join("\n") }).hash,
     functionHashes: functions.map(({ node }) => shapeHash({ value: node.body, keepsTypes }).hash),
+    nestedCounts: functions.map(({ nestedCount }) => nestedCount),
     statements: statements.map(({ hash, pure, names, exports, functionCount }) => ({
       hash,
       pure,

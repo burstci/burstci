@@ -31,6 +31,7 @@ export const count = () => new Counter().add()
 export const open = () => { opened = (opened ?? 0) + 1; return opened }
 export const evaluated = (code: string) => eval(code)
 export const place = (item: Item) => join('shop', String(item.price))
+export const stock = { tea: () => [1].map((n) => n * 2), mug: () => 5 }
 export { square as power, square as "to the second" }
 export default function shop() { return 'shop' }
 globalThis.shopLoaded = shop()
@@ -47,6 +48,8 @@ export const CALLS = {
   place: "place({ price: 1 })",
   row: "row()",
   rows: "rows()",
+  "stock-mug": "stock.mug()",
+  "stock-tea": "stock.tea()",
   total: "total(1)",
 };
 
@@ -89,6 +92,18 @@ export const EDITS: { title: string; from: string; to: string; tests: string[] }
     from: "RATE = 3",
     to: "RATE = 4",
     tests: ["cached", "evaluated", "missing", "row", "rows", "total"],
+  },
+  {
+    title: "a function added inside another",
+    from: "(n) => n * 2",
+    to: "(n) => { const twice = () => 5; return n * twice() }",
+    tests: ["stock-tea"],
+  },
+  {
+    title: "a function removed from another",
+    from: "[1].map((n) => n * 2)",
+    to: "[2]",
+    tests: ["stock-tea"],
   },
   { title: "a table", from: "base: BASE", to: "base: 0", tests: ["evaluated", "row", "rows"] },
   { title: "a list", from: "'high'", to: "'top'", tests: ["evaluated", "rows"] },

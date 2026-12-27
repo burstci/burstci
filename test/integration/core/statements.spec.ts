@@ -34,7 +34,7 @@ describe("core statements outside functions on the latest Node", () => {
         ...Object.fromEntries(
           Object.entries(CALLS).map(([name, call]) => [
             testOf({ name }),
-            `import * as shop from '../src/shop.mts'\nconst { ${call.replace(/\(.*$/, "")} } = shop\n${call}\n`,
+            `import * as shop from '../src/shop.mts'\nconst { ${call.replace(/[.(].*$/, "")} } = shop\n${call}\n`,
           ]),
         ),
       },

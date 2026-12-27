@@ -44,10 +44,7 @@ export const changedFunctions = ({
   if (!parsed.program || current.pragmaHash !== functionMap.pragmaHash)
     return { change: { kind: "outside" } };
   const { statements } = describedStatements({ program: parsed.program });
-  const { recordedIndices, removedIndices, changed } = matchedStatements({
-    before: functionMap.statements,
-    after: statements,
-  });
+  const { currentIndices, changed } = matchedStatements({ before: functionMap, after: current });
   const { names, reached } = reachedBy({
     names: new Set(changed.flatMap((statement) => statement.names)),
     statements: statements.map(({ node, ...statement }) => ({
@@ -56,21 +53,19 @@ export const changedFunctions = ({
     })),
   });
   if (![...changed, ...reached].every(staysInside)) return { change: { kind: "outside" } };
-  const usesChanged = (name: string) => names.has(name) || (name === "eval" && names.size > 0);
+  const usesChanged = parsed.functions.map(({ node }) =>
+    [...usedNames({ node: node.body }).names].some(
+      (name) => names.has(name) || (name === "eval" && names.size > 0),
+    ),
+  );
   return {
     change: {
       kind: "functions",
-      indices: new Set([
-        ...removedIndices,
-        ...parsed.functions.flatMap(({ node }, index) => {
-          const recordedIndex = recordedIndices[index];
-          return recordedIndex !== undefined &&
-            (functionMap.functionHashes[recordedIndex] !== current.functionHashes[index] ||
-              [...usedNames({ node: node.body }).names].some(usesChanged))
-            ? [recordedIndex]
-            : [];
-        }),
-      ]),
+      indices: new Set(
+        currentIndices.flatMap((currentIndex, recordedIndex) =>
+          currentIndex === undefined || usesChanged[currentIndex] ? [recordedIndex] : [],
+        ),
+      ),
     },
   };
 };
