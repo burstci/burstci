@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { guarded } from "../failure";
+import { callerStack } from "./caller-frame";
 import type { Writer } from "./writer";
 
 const RECORDER_KEY = Symbol.for("burstci.recorder");
@@ -27,4 +28,4 @@ export const registerRecorder = ({ recorder }: { recorder: RecorderHandle }) => 
   Reflect.set(globalThis, RECORDER_KEY, recorder);
 };
 
-export { guarded, type Writer };
+export { callerStack, guarded, type Writer };

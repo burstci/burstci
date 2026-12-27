@@ -1,7 +1,7 @@
 import Module from "node:module";
 import path from "node:path";
 import type { ReportFailure } from "@burstci/core";
-import { activeRecorder, guarded } from "@burstci/core/recorder-handle";
+import { activeRecorder, callerStack, guarded } from "@burstci/core/recorder-handle";
 import { z } from "zod";
 import { createBrowserScriptRecorder } from "./browser-scripts";
 import { playwrightEnvironment } from "./playwright-state";
@@ -25,12 +25,8 @@ const compileSchema = z.custom<(content: string, filename: string) => object>(
 
 const MODULE_READER =
   /[\\/]playwright[\\/]lib[\\/](transform|common)[\\/]|node:internal\/modules\//;
-const RECORDER_FRAME = /[\\/]@burstci[\\/]/;
 
-const isModuleRead = (): boolean => {
-  const [, ...frames] = String(new Error().stack).split("\n");
-  return MODULE_READER.test(frames.find((frame) => !RECORDER_FRAME.test(frame)) ?? "");
-};
+const isModuleRead = (): boolean => MODULE_READER.test(callerStack().caller);
 
 const install = ({ directory }: { directory: string }) => {
   playwrightEnvironment.write({ values: { BURSTCI_CURRENT_TESTS: undefined } });
@@ -46,7 +42,10 @@ const install = ({ directory }: { directory: string }) => {
   const onTestInfo = ({ testInfo, globalsFile }: { testInfo: object; globalsFile: string }) => {
     browserScripts.install({ fromFile: globalsFile });
     const parsed = testInfoSchema.safeParse(testInfo);
-    if (!parsed.success) return;
+    if (!parsed.success) {
+      activeRecorder().recorder?.writer.endTest();
+      return;
+    }
     tests.last = parsed.data.file;
     setCurrentTestsSchema.parse(Reflect.get(globalThis, SET_CURRENT_TESTS_KEY))({
       tests: [parsed.data.file],
@@ -64,7 +63,7 @@ const install = ({ directory }: { directory: string }) => {
   const originalCompile = compileSchema.parse(Reflect.get(prototype, "_compile"));
   Reflect.set(prototype, "_compile", function (this: Module, content: string, filename: string) {
     const isGlobals = GLOBALS_FILE_PATTERN.test(filename);
-    if (isGlobals) activeRecorder().recorder?.writer.followModuleReads({ isModuleRead });
+    if (isGlobals) activeRecorder().recorder?.writer.leaveModulesTo({ isModuleRead });
     const compiled = isGlobals ? content.replace(SET_CURRENT_TEST_INFO, INJECTED_CALL) : content;
     return Reflect.apply(originalCompile, this, [compiled, filename]);
   });

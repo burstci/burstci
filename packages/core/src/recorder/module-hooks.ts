@@ -30,6 +30,10 @@ const instrumentedLoad = ({
   loaded: LoadResult;
   writer: Writer;
 }): { loaded: LoadResult } => {
+  if (!writer.instrumentsModules()) {
+    if (url.startsWith("file:")) writer.record({ kind: "module", value: url });
+    return { loaded };
+  }
   const filePath = url.startsWith("file:") ? fileURLToPath(url) : "";
   const source = loaded.source;
   if (

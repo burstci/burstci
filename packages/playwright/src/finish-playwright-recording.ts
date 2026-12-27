@@ -54,12 +54,14 @@ export const finishPlaywrightRecording = ({
   tests,
   dependents,
   durationsMs,
+  ranPartOfFiles,
 }: {
   state: PlaywrightState;
   recordingDirectory: string;
   tests: FinishedTest[];
   dependents: Map<string, string[]>;
   durationsMs: Record<string, number>;
+  ranPartOfFiles: boolean;
 }) => {
   const { extraTargets } = extraTargetsOf({ tests, dependents });
   const allTestFiles = [...new Set(tests.map((test) => test.file))];
@@ -102,6 +104,7 @@ export const finishPlaywrightRecording = ({
       ),
     ],
     durationsMs,
+    ranPartOfFiles,
     extraGlobalFiles: unread,
   });
   process.stdout.write(

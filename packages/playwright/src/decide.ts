@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import {
   createPlan,
@@ -8,12 +7,14 @@ import {
   reportPlan,
   withRecorder,
 } from "@burstci/core";
+import { activeRecorder } from "@burstci/core/recorder-handle";
 import {
   type PlaywrightState,
   playwrightEnvironment,
   playwrightStateSchema,
   SERVER_MARK,
 } from "./playwright-state";
+import { startProbes } from "./start-probes";
 import { savedState, saveState } from "./state-file";
 
 const fallbackState = ({ configDirectory }: { configDirectory: string }): PlaywrightState => ({
@@ -62,17 +63,10 @@ const prepareRecording = ({ state }: { state: PlaywrightState }) => {
   if (!state.shouldRecord || !state.recordingDirectory) return;
   const workerHook = path.join(__dirname, "worker-hook.js");
   const { values } = playwrightEnvironment.read();
-  const plugin = path.join(state.recordingDirectory, "probe-plugin.js");
-  fs.writeFileSync(
-    plugin,
-    `module.exports = require(${JSON.stringify(path.join(__dirname, "probe-plugin.js"))});\n`,
-  );
-  require(plugin);
+  const { variables } = startProbes({ directory: state.recordingDirectory, root: state.root });
   playwrightEnvironment.write({
     values: {
-      ...(values.PW_TEST_SOURCE_TRANSFORM
-        ? {}
-        : { PW_TEST_SOURCE_TRANSFORM: plugin, PW_TEST_SOURCE_TRANSFORM_SCOPE: state.root }),
+      ...variables,
       NODE_OPTIONS: withRecorder({ nodeOptions: values.NODE_OPTIONS }).nodeOptions,
       BURSTCI_RECORDER_HOOK: workerHook,
       BURSTCI_RECORDING_DIRECTORY: state.recordingDirectory,
@@ -90,7 +84,10 @@ export const decide = ({
   modeOption: ModeOption;
 }): { state: PlaywrightState } => {
   const saved = savedState();
-  if (saved.state) return { state: saved.state };
+  if (saved.state) {
+    activeRecorder().recorder?.writer.countLoadedAsWhole({ reason: "loaded by the config" });
+    return { state: saved.state };
+  }
   const { state } = planHere({ configDirectory, modeOption });
   prepareRecording({ state });
   saveState({ state });

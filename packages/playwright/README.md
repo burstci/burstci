@@ -58,6 +58,8 @@ In `all` mode, burstci adds a call probe to each function through the Babel plug
 
 - A worker runs several test files in one process, so a test also counts the calls made by the test files that ran before it in the same worker.
 - The whole file counts when the change is outside function bodies, when the test also read the file with `fs` or started a child process, or when you set `PW_TEST_SOURCE_TRANSFORM` yourself.
+- A function called outside tests, such as in the global setup or in the teardown of a worker fixture, counts as called by every test.
+- Files that the config loads count as whole files. So do the records of a run of only some tests in a file (`--grep`, `test.only`, `--shard`, a run that stopped early, or a `grep` in the config).
 - On Playwright versions that load ES modules in a separate thread, helpers written as ES modules count as whole files.
 - Page scripts and the server are followed by file, not by function.
 
