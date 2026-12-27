@@ -15,9 +15,8 @@ const starting = ({ call }: { call: string }) =>
   `const { execFileSync, execSync } = require('child_process')
 test('starts a program', () => expect(String(${call}).trim()).toBe('tea'))
 `;
-const TRANSFORM = `const { execFileSync } = require('child_process')
-exports.process = (source) => {
-  execFileSync('sh', ['-c', 'true'])
+const TRANSFORM = `exports.process = (source) => {
+  require('child_process').execFileSync('sh', ['-c', 'true'])
   return { code: source.replace('TRANSFORMED', '1') }
 }
 `;
@@ -42,7 +41,7 @@ describe.each(JEST_VERSIONS)("jest $version tests that start programs", ({ versi
     ranTests({
       ...workspace.run({
         command: "npx",
-        args: ["jest"],
+        args: ["jest", "--runInBand"],
         environment: { FIXTURE_MODE: mode, NODE_OPTIONS: "--experimental-vm-modules" },
       }),
       pattern: TEST_RESULT,
@@ -55,7 +54,9 @@ describe.each(JEST_VERSIONS)("jest $version tests that start programs", ({ versi
         "package.json": '{ "name": "fixture", "private": true }\n',
         ".gitignore": "/node_modules/\n.burstci/\n",
         "jest.config.js":
-          "module.exports = require('@burstci/jest')({ testEnvironment: 'node', transform: { 'plain': '<rootDir>/transform.js', 'later': '<rootDir>/slow-transform.js' } }, { mode: process.env.FIXTURE_MODE })\n",
+          "module.exports = require('@burstci/jest')({ testEnvironment: 'node', globalTeardown: '<rootDir>/teardown.js', transform: { 'plain': '<rootDir>/transform.js', 'later': '<rootDir>/slow-transform.js' } }, { mode: process.env.FIXTURE_MODE })\n",
+        "teardown.js":
+          "module.exports = async () => { require('child_process').execFileSync('sh', ['shop/print.sh']) }\n",
         "transform.js": TRANSFORM,
         "slow-transform.js": SLOW_TRANSFORM,
         "shop/later.mjs": "export const later = 1\n",
