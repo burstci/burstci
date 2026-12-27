@@ -38,18 +38,20 @@ const FLAGS_OF_COMMAND: Record<string, string> = {
   tag: "",
 };
 const LONG_OPTIONS = new Set(
-  `abbrev abbrev-commit abbrev-ref add all allow-empty allow-empty-message allow-unrelated-histories
-  always amend annotate author auto autostash bare branch cached commit contains count create date
-  deepen delete depth detach diff-filter dirty dry-run exact-match exclude-standard exit-code ff
-  ff-only first-parent fixed-strings follow force force-with-lease format full-history get get-all
-  get-regexp git-dir gpg-sign grep hard heads ignored initial-branch intent-to-add is-ancestor
-  is-bare-repository is-inside-work-tree is-shallow-repository left-right list local long
-  match max-count merge-base merged message mixed mirror name-only name-status not numstat
-  object-format oneline ordered origin orphan others parents patch points-to porcelain pretty prune
-  quiet raw rebase refs relative renames reverse shallow-since short shortstat show-current
-  show-toplevel signoff single-branch skip soft sort squash stage staged stat symbolic symref tag
-  tags topo-order track unified unmerged unset unset-all unshallow until untracked untracked-files
-  update verbose verify`.split(/\s+/),
+  `abbrev abbrev-commit abbrev-ref absolute-git-dir add all allow-empty allow-empty-message
+    allow-unrelated-histories always amend annotate author auto autostash bare branch cached
+    commit contains count create date deepen delete depth detach diff-filter dirty dry-run
+    exact-match exclude-standard exit-code ff ff-only first-parent fixed-strings follow force
+    force-with-lease format full-history get get-all get-regexp git-common-dir git-dir gpg-sign
+    grep hard heads ignored initial-branch intent-to-add is-ancestor is-bare-repository
+    is-inside-git-dir is-inside-work-tree is-shallow-repository left-right list local long match
+    max-count merge-base merged message mirror mixed name-only name-status not numstat
+    object-format oneline ordered origin orphan others parents patch path-format points-to
+    porcelain pretty prune quiet raw rebase refs relative renames reverse root shallow-since
+    short shortstat show-cdup show-current show-prefix show-toplevel signoff single-branch skip
+    soft sort squash stage staged stat symbolic symbolic-full-name symref tag tags topo-order
+    track unified unmerged unset unset-all unshallow until untracked untracked-files update
+    verbose verify`.split(/\s+/),
 );
 const LONG_OPTION = /^--(?:no-)?([\w-]+)(?:=|$)/;
 const COUNT = /^(?:-[nU]?)?\d+$/;

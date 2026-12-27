@@ -33,7 +33,7 @@ const FOLLOWED = {
     "const cwd = repository(); fs.rmSync(path.join(cwd, '.git/config')); git(cwd, ['status'])",
   fetched:
     "const cwd = repository(); git(cwd, ['remote', 'add', 'origin', cwd]); git(cwd, ['remote', 'add', 'far', 'https://example.com/shop.git']); git(cwd, ['status'])",
-  bare: "const cwd = made(); git(cwd, ['init', '-q', '--bare']); git(cwd, ['log'])",
+  bare: "const cwd = made(); git(cwd, ['init', '-q', '--bare']); git(cwd, ['rev-parse', '--show-cdup'])",
   addressed:
     "const cwd = repository(); git(cwd, ['remote', 'add', 'origin', 'git@example.com:shop.git']); git(cwd, ['remote', '-v']); git(repository(), ['push', '-q', repository(), 'HEAD:refs/heads/tea'])",
   chosen:
