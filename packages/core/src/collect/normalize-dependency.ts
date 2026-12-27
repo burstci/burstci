@@ -62,7 +62,8 @@ export const normalizeDependency = ({
   if (location.kind === "unnamed-package") return DROPPED;
   if (kind === "command") return kept({ dependency: { kind, value: filePath } });
   const { realPath } = realPathOrSelf({ filePath });
-  const keptKind = kind === "read" && !fs.existsSync(filePath) ? "exists" : kind;
+  const keptKind =
+    (kind === "read" || kind === "module") && !fs.existsSync(filePath) ? "exists" : kind;
   if (realPath === root) return kept({ dependency: { kind: keptKind, value: "." } });
   if (!realPath.startsWith(`${root}/`)) return DROPPED;
   const relativePath = realPath.slice(root.length + 1);

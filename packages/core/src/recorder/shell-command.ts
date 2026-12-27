@@ -1,5 +1,5 @@
 const INNERMOST_SUBSTITUTION = /\$\(([^()]*)\)|`([^`]*)`/;
-const SUBSTITUTED = "\u0002";
+export const SUBSTITUTED = "\u0002";
 const COMMAND_BREAK = "\u0000";
 const WORD_BREAK = "\u0001";
 const TOKEN =

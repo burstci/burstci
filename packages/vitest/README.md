@@ -48,10 +48,24 @@ export default defineConfig(({ mode }) => ({
 
 Then `vitest run --mode all` runs every test and `vitest run` runs only the related ones.
 
+## Function-level selection
+
+When a file changed only inside function bodies, only the test files that called one of those functions run.
+In `all` mode, the plugin adds a call probe to each function of your source files as Vitest transforms them, with a source map so errors keep pointing at your code.
+
+The whole file counts instead, so every test file that loaded it runs, when:
+
+- the change is outside function bodies, or in a file that is not JavaScript or TypeScript, such as a `.vue` file
+- the test file started a child process or worker, or also read the file with `fs` or `?raw`
+- coverage is enabled, in the run that recorded or in the run that selects
+- the recording run ran only some of the tests in each file (`-t`, tags, or `file:line`) or stopped early
+- the file was edited while the recording run was using it
+- the project is only a config file (`projects: ["packages/*"]`) and does not use the plugin itself
+
 ## Coverage
 
 When burstci runs only some of the tests, a coverage threshold over the whole project would fail on the files those tests do not reach.
-So in a narrowed run, the plugin checks coverage only for the files changed since the record, and runs every test that reached a changed file so the whole file is measured.
+So in a narrowed run, the plugin checks coverage only for the files changed since the record, and runs every test that loaded a changed file so the whole file is measured.
 When every test runs (the `all` mode, or when the selection is in doubt), coverage covers the whole project as configured.
 Nothing needs to be set for this: keep `coverage` in your config and run `vitest run --coverage`.
 

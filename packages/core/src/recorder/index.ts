@@ -3,8 +3,8 @@ import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { coreEnvironment } from "../environment";
 import { guarded, guardedAsync } from "../failure";
-import { CALL_PROBE_NAME } from "../functions/function-map";
 import { hideCallProbes } from "../functions/hidden-probes";
+import { CALL_PROBE_NAME, LOAD_PROBE_NAME } from "../functions/probes";
 import { UNRECORDED_SUBPROCESS } from "../record";
 import { installChildProcessHooks } from "./child-process-hooks";
 import { installFileSystemHooks } from "./fs-hooks";
@@ -49,6 +49,9 @@ const install = ({ directory }: { directory: string }) => {
   });
   Reflect.set(globalThis, CALL_PROBE_NAME, (filePath: string, index: number) => {
     writer.recordCall({ filePath, index });
+  });
+  Reflect.set(globalThis, LOAD_PROBE_NAME, (filePath: string, sourceHash: string) => {
+    writer.recordLoadedSource({ filePath, sourceHash });
   });
   hideCallProbes();
   flushOnExit({ finish });

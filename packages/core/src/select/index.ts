@@ -7,7 +7,7 @@ import type { RecordData } from "../record";
 import { type Snapshot, TSCONFIG_PATTERN } from "../snapshot";
 import { ancestorDirectories, packageDirectoriesOf } from "./directories";
 import { changedLocalDependencies } from "./local-dependencies";
-import { reasonToRun, type SelectionContext } from "./per-test";
+import { type Narrowing, reasonToRun, type SelectionContext } from "./per-test";
 import type { Reason } from "./reason-kinds";
 import {
   CI_CONFIG_PATTERN,
@@ -101,13 +101,13 @@ export const selectTests = ({
   snapshot,
   root,
   usePreviousFailures = true,
-  coverWholeFiles = false,
+  narrowing = "called-functions",
 }: {
   record: RecordData;
   snapshot: Snapshot;
   root?: string;
   usePreviousFailures?: boolean;
-  coverWholeFiles?: boolean;
+  narrowing?: Narrowing;
 }): { selection: Selection } => {
   const recordedTree = new Map(Object.entries(record.tree));
   const currentTree = snapshot.tree;
@@ -160,7 +160,7 @@ export const selectTests = ({
     ...changedLocalDependencies({ links: snapshot.localPackageLinks, changedDirectories }),
     ...functionChangesOf({ record, changedFiles, currentTree, root }),
     usePreviousFailures,
-    coverWholeFiles,
+    narrowing,
   };
   const recordedTests = Object.entries(record.tests).flatMap(([testFile, dependencies]) => {
     const { reason: testReason } = reasonToRun({ context, testFile, dependencies });

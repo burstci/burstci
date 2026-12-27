@@ -64,7 +64,16 @@ export const DEPENDENCY_FIELDS = {
   load: "readFiles",
 } as const;
 
-const DEPENDENCY_KINDS = ["read", "exists", "list", "command", "package", "write", "load"] as const;
+const DEPENDENCY_KINDS = [
+  "read",
+  "exists",
+  "list",
+  "command",
+  "package",
+  "write",
+  "load",
+  "module",
+] as const;
 
 export type DependencyKind = (typeof DEPENDENCY_KINDS)[number];
 
@@ -83,4 +92,5 @@ export const recordingLineSchema = z.object({
   dependencies: z.array(dependencyEntrySchema),
   calls: callsSchema.optional(),
   functionMaps: z.record(z.string(), functionMapSchema).optional(),
+  sourceHashes: z.record(z.string(), z.string()).optional(),
 });

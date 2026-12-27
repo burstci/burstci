@@ -51,6 +51,9 @@ importers:
 
   packages/core:
     dependencies:
+      magic-string:
+        specifier: '>=0.30.0 <=1.4.5'
+        version: 1.4.5
       oxc-parser:
         specifier: '>=0.110.0 <=0.164.0'
         version: 0.161.0

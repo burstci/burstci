@@ -6,6 +6,7 @@ import {
   createPlan,
   guarded,
   type ModeOption,
+  type Narrowing,
   type Plan,
   parseJson,
   planSchema,
@@ -35,12 +36,12 @@ const removeOtherRuns = ({ directory, runName }: { directory: string; runName: s
 export const planForRun = ({
   cwd,
   identity,
-  coverWholeFiles,
+  narrowing,
   modeOption,
 }: {
   cwd: string;
   identity: string;
-  coverWholeFiles: boolean;
+  narrowing: Narrowing;
   modeOption: ModeOption;
 }): { plan: Plan; isFirstFile: boolean; runDirectory: string } => {
   const { directory } = projectDirectory({ cwd });
@@ -50,7 +51,7 @@ export const planForRun = ({
     ? parseJson({ text: fs.readFileSync(file, "utf8"), schema: planSchema }).value
     : undefined;
   if (stored) return { plan: stored, isFirstFile: false, runDirectory };
-  const { plan } = createPlan({ cwd, projectRoot: cwd, coverWholeFiles, modeOption });
+  const { plan } = createPlan({ cwd, projectRoot: cwd, narrowing, modeOption });
   guarded({
     label: `writing ${file}`,
     run: () => {

@@ -34,7 +34,11 @@ export const collectCalls = ({
   directory: string;
   root: string;
   tests: string[];
-}): { calls: Record<string, Calls>; functionMaps: Record<string, FunctionMap> } => {
+}): {
+  calls: Record<string, Calls>;
+  functionMaps: Record<string, FunctionMap>;
+  sourceHashes: Map<string, Set<string>>;
+} => {
   const { normalize } = createDependencyNormalizer({ root });
   const processes = fs
     .readdirSync(directory)
@@ -81,7 +85,17 @@ export const collectCalls = ({
   const globalEntries = lines
     .filter((line) => line.tests.every((test) => test === ""))
     .flatMap((line) => callEntriesOf({ line }));
+  const sourceHashes = Map.groupBy(
+    lines.flatMap((line) => relativeEntries(line.sourceHashes ?? {})),
+    ([filePath]) => filePath,
+  );
   return {
+    sourceHashes: new Map(
+      [...sourceHashes].map(([filePath, entries]) => [
+        filePath,
+        new Set(entries.map(([, hash]) => hash)),
+      ]),
+    ),
     calls: Object.fromEntries(
       tests.map((test) => [
         test,

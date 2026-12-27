@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { UNRECORDED_SUBPROCESS } from "../record";
 import { type PathValue, toPathString } from "./entry-path";
-import { isOpaqueCommand } from "./opaque-command";
+import { isOpaqueCommand, readsOnlyNamedFiles } from "./opaque-command";
 import { programOf, shellCommands } from "./shell-command";
 import type { Writer } from "./writer";
 
@@ -51,10 +51,20 @@ export const recordCommand = ({
     text: toPathString({ value: file }).text,
     args,
   });
-  writer.record({
-    kind: "command",
-    value: parts.slice(0, COMMAND_WORDS).join(" ").slice(0, COMMAND_LENGTH),
+  const { namesItsFiles } = writer.silently({
+    run: () => ({
+      namesItsFiles: readsOnlyNamedFiles({
+        programs,
+        parts: parts.map((part) => toPathString({ value: part }).text).filter(isText),
+        cwd,
+      }),
+    }),
   });
+  if (!namesItsFiles)
+    writer.record({
+      kind: "command",
+      value: parts.slice(0, COMMAND_WORDS).join(" ").slice(0, COMMAND_LENGTH),
+    });
   parts
     .filter(
       (part): part is string =>

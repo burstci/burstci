@@ -17,9 +17,13 @@ import {
 import type { Plugin } from "vitest/config";
 import type { Vitest } from "vitest/node";
 import { z } from "zod";
+import { withFunctionProbes } from "./function-probes";
 import { inlineProjectsWithoutBurstci, PROJECT_PLUGIN_NAME } from "./inline-projects";
+import { ranPartOfFiles } from "./partial-run";
+import { separateProbedCache } from "./probed-cache";
 import { reporterOnCommandLine, reportersWithInit } from "./reporters";
 import { excludeSkippedTests, normalizeExclude, testConfig } from "./test-config";
+import { readUserConfig } from "./user-config";
 import { checkVersion } from "./version-check";
 
 const workerHookPath = fileURLToPath(new URL("./worker-hook.js", import.meta.url));
@@ -62,6 +66,7 @@ const finish = () => {
         durationsMs: Object.fromEntries(
           modules.map((module) => [relative(module.filepath), Math.round(module.result.duration)]),
         ),
+        ranPartOfFiles: ranPartOfFiles({ vitest }),
         extraGlobalFiles: [...state.configDependencies],
       });
       process.stdout.write(
@@ -88,16 +93,18 @@ const reportReplacedReporter = () => {
 const setUp = async ({
   root,
   record,
+  mayMeasureCoverage,
   modeOption,
 }: {
   root: string;
   record: boolean;
+  mayMeasureCoverage: boolean;
   modeOption: ModeOption;
 }): Promise<{ plan: Plan }> => {
   const created = createPlan({
     cwd: root,
     projectRoot: root,
-    coverWholeFiles: true,
+    narrowing: mayMeasureCoverage ? "loaded-files" : "called-functions",
     modeOption,
   }).plan;
   const plan = { ...created, shouldRecord: created.shouldRecord && record };
@@ -114,16 +121,6 @@ const setUp = async ({
   return { plan };
 };
 
-const userConfigSchema = z.object({
-  root: z.string().optional(),
-  test: z
-    .object({
-      exclude: z.array(z.string()).optional().catch(undefined),
-      dir: z.string().optional(),
-    })
-    .default({}),
-});
-
 const resolvedConfigSchema = z.object({
   configFileDependencies: z.array(z.string()).default([]),
 });
@@ -134,6 +131,19 @@ const configure = ({ vitest }: { vitest: Vitest }) => {
   excludeSkippedTests({ plan: state.plan, vitest });
   vitest.onClose(finish);
 };
+
+const usesVmPool = ({ vitest }: { vitest: Vitest }): boolean =>
+  [vitest.config, ...vitest.projects.map(({ config }) => config)].some(({ pool }) =>
+    pool.startsWith("vm"),
+  );
+
+const addsProbes = (): { adds: boolean } => ({
+  adds:
+    state.plan?.shouldRecord === true &&
+    state.vitest !== undefined &&
+    !state.vitest.config.coverage.enabled &&
+    !usesVmPool({ vitest: state.vitest }),
+});
 
 const optionsSchema = z
   .object({ record: z.boolean().default(true), mode: modeOptionSchema })
@@ -150,13 +160,17 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
       ]);
     });
     normalizeExclude({ config });
-    const userConfig = userConfigSchema.parse(config);
-    const root = path.resolve(userConfig.root ?? process.cwd());
+    const { root, userTest, mayMeasureCoverage } = readUserConfig({ config });
     const isRootConfig = state.setup === undefined;
     const { record, mode: modeOption } = optionsSchema.parse(options);
-    state.setup ??= setUp({ root, record, modeOption });
+    state.setup ??= setUp({
+      root,
+      record,
+      mayMeasureCoverage,
+      modeOption,
+    });
     const { plan } = await state.setup;
-    const selection = await testConfig({ plan, root, userTest: userConfig.test });
+    const selection = await testConfig({ plan, root, userTest });
     if (!isRootConfig) return selection;
     const { reporters } = await reportersWithInit({
       userReporters: config.test?.reporters,
@@ -169,7 +183,14 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
       state.configDependencies.add(path.resolve(filePath));
     });
   },
-  configureVitest: ({ vitest }) => configure({ vitest }),
+  configureVitest: (context) => {
+    configure({ vitest: context.vitest });
+    separateProbedCache({ context, addsProbes: () => addsProbes().adds });
+  },
+  transform: {
+    order: "pre",
+    handler: (code, id) => (addsProbes().adds ? withFunctionProbes({ code, id }) : undefined),
+  },
 });
 
 export default burstci;

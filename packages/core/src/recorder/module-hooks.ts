@@ -105,7 +105,9 @@ export const installWorkerThreadHook = ({
       [file, options = {}]: ConstructorParameters<typeof OriginalWorker>,
       newTarget,
     ) => {
-      writer.record({ kind: "read", value: toPathString({ value: file }).text });
+      const { text } = toPathString({ value: file });
+      writer.record({ kind: "read", value: text });
+      writer.record({ kind: "command", value: `worker ${text}` });
       const environment =
         options.env && typeof options.env === "object" ? options.env : process.env;
       return Reflect.construct(

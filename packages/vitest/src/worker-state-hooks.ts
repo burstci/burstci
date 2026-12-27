@@ -26,9 +26,12 @@ const parseState = ({ value }: { value: RawWorkerState }): { state: WorkerState 
   state: workerStateSchema.catch(EMPTY_STATE).parse(value),
 });
 
-const moduleFile = ({ id, module }: { id: string; module: object }): { file: string } => {
+const moduleDependency = ({ id, module }: { id: string; module: object }) => {
   const parsed = moduleEntrySchema.safeParse(module);
-  return { file: parsed.success ? parsed.data.file : id.split("?")[0] };
+  return {
+    kind: id.includes("?") ? ("read" as const) : ("module" as const),
+    value: parsed.success ? parsed.data.file : id.split("?")[0],
+  };
 };
 
 const testsOf = ({ state }: { state: WorkerState }): { tests: string[] } => ({
@@ -52,7 +55,7 @@ export const installWorkerStateHooks = ({
     const { state } = parseState({ value: tracked.raw });
     [...(state.evaluatedModules?.idToModuleMap ?? []), ...(state.moduleCache ?? [])].forEach(
       ([id, module]) => {
-        writer.record({ kind: "read", value: moduleFile({ id, module }).file });
+        writer.record(moduleDependency({ id, module }));
       },
     );
   };
@@ -69,8 +72,7 @@ export const installWorkerStateHooks = ({
     Reflect.set(map, "set", (key: string, value: object) => {
       inRecorder({
         label: "recording a module that Vitest loaded",
-        run: () =>
-          writer.record({ kind: "read", value: moduleFile({ id: key, module: value }).file }),
+        run: () => writer.record(moduleDependency({ id: key, module: value })),
       });
       return Reflect.apply(originalSet, map, [key, value]);
     });

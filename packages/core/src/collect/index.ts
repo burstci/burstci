@@ -14,6 +14,7 @@ import {
   type NormalizedDependency,
   realPathOrSelf,
 } from "./normalize-dependency";
+import { resolveModules } from "./resolve-modules";
 import { GLOBAL_TARGET, targetKey, transformedFile } from "./targets";
 
 type Attribution = { target: string; dependency: NormalizedDependency };
@@ -30,7 +31,9 @@ const readLines = ({ filePath }: { filePath: string }) =>
 const isRecordedDependency = (
   dependency: NormalizedDependency,
 ): dependency is NormalizedDependency & { kind: keyof typeof DEPENDENCY_FIELDS } =>
-  dependency.kind !== "write";
+  dependency.kind !== "write" && dependency.kind !== "module";
+
+const isRead = ({ kind }: NormalizedDependency) => kind === "read" || kind === "load";
 
 const toTestDependencies = ({
   dependencies,
@@ -77,11 +80,13 @@ const collectProcess = ({
       return result.kind === "kept" ? [result.dependency] : [];
     }),
   }));
-  const dependenciesWithLine = lines
-    .flatMap(({ lineIndex, dependencies }) =>
-      dependencies.map((dependency) => ({ lineIndex, dependency })),
-    )
-    .map((entry, order) => ({ ...entry, order }));
+  const { resolved: dependenciesWithLine } = resolveModules({
+    entries: lines
+      .flatMap(({ lineIndex, dependencies }) =>
+        dependencies.map((dependency) => ({ lineIndex, dependency })),
+      )
+      .map((entry, order) => ({ ...entry, order })),
+  });
   const firstWriteOrder = new Map(
     dependenciesWithLine
       .filter(({ dependency }) => dependency.kind === "write")
@@ -103,15 +108,11 @@ const collectProcess = ({
       .filter(
         ({ dependency, order }) =>
           dependency.kind !== "write" &&
-          !(
-            (dependency.kind === "read" || dependency.kind === "load") &&
-            writtenBefore({ value: dependency.value, order })
-          ),
+          !(isRead(dependency) && writtenBefore({ value: dependency.value, order })),
       )
       .map(({ dependency }): Attribution => ({ target, dependency }));
   });
   const all = dependenciesWithLine.map(({ dependency }) => dependency);
-  const isRead = ({ kind }: NormalizedDependency) => kind === "read" || kind === "load";
   const readValues = new Set(all.filter(isRead).map(({ value }) => value));
   const generated = all
     .filter(({ kind, value }) => kind === "write" && !readValues.has(value))
