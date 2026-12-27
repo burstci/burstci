@@ -125,7 +125,7 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
           environment: { FIXTURE_MODE: mode },
         });
       runSuite({ mode: "all" });
-      workspace.append({ file: "src/b.ts", content: "// x\n" });
+      workspace.append({ file: "src/b.ts", content: "globalThis.changed = 1\n" });
       const { output } = runSuite({ mode: "select" });
       restore();
       expect(output).toContain("uses.test.ts");
@@ -135,7 +135,7 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
     test("projects that are only config files say every test ran when a reporter on the command line replaced burstci's", () => {
       const args = ["--config", "vitest.suite.config.ts"];
       run({ mode: "all", args });
-      workspace.append({ file: "src/b.ts", content: "// x\n" });
+      workspace.append({ file: "src/b.ts", content: "globalThis.changed = 1\n" });
       const { output } = run({ mode: "select", args });
       restore();
       expect(output).toContain("plain.test.ts");
@@ -153,7 +153,7 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
     test("a project without the plugin keeps all its tests", () => {
       const args = ["--config", "vitest.one-plugin.config.ts"];
       run({ mode: "all", args });
-      workspace.append({ file: "src/a.ts", content: "// x\n" });
+      workspace.append({ file: "src/a.ts", content: "globalThis.changed = 1\n" });
       const { tests } = run({ mode: "select", args });
       restore();
       expect(tests).toEqual(["test/a.test.ts", ...READING_DATA]);
@@ -162,7 +162,7 @@ describe.each(VITEST_VERSIONS.filter(({ version }) => version !== "3.1.0"))(
     test("inline projects under a root plugin run only the affected tests", () => {
       const args = ["--config", "vitest.root.config.ts"];
       run({ mode: "all", args });
-      workspace.append({ file: "src/b.ts", content: "// x\n" });
+      workspace.append({ file: "src/b.ts", content: "globalThis.changed = 1\n" });
       const { output, tests } = run({ mode: "select", args });
       restore();
       expect(tests).toEqual(READING_DATA);

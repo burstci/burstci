@@ -124,7 +124,11 @@ test('async', async () => {
     append?: Record<string, string>;
     tests: string[];
   }>([
-    { title: "src/b.js runs b and c", append: { "src/b.js": "// x\n" }, tests: READING_DATA },
+    {
+      title: "src/b.js runs b and c",
+      append: { "src/b.js": "globalThis.changed = 1\n" },
+      tests: READING_DATA,
+    },
     {
       title: "data.json read at runtime runs b and c",
       write: { "src/data.json": '{"x":2}\n' },

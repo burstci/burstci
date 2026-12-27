@@ -103,7 +103,7 @@ describe.each(JEST_VERSIONS)(
 
     test("records every project and runs only the changed one", () => {
       const recorded = run({ mode: "all" });
-      workspace.append({ file: "packages/beta/beta.js", content: "// changed\n" });
+      workspace.append({ file: "packages/beta/beta.js", content: "globalThis.changed = 1\n" });
       const selected = run({ mode: "select" });
       workspace.git({ args: ["checkout", "-q", "--", "."] });
       expect(recorded.tests).toEqual(ALL_TESTS);
