@@ -1,10 +1,10 @@
 import { coreEnvironment } from "../environment";
-import { withCleanup } from "../failure";
 import type { FunctionMap } from "../functions/function-map";
 import type { DependencyKind } from "../record";
 import { createCallLog } from "./call-log";
 import { type PathValue, recordingEntry } from "./entry-path";
 import { createOutput } from "./output";
+import { createSilence } from "./silence";
 
 const scheduleImmediate = setImmediate;
 const FLUSH_THRESHOLD = 2000;
@@ -18,9 +18,9 @@ export const createWriter = ({ directory }: { directory: string }) => {
   const state = {
     tests: [...inheritedTests],
     flushScheduled: false,
-    silentDepth: 0,
   };
 
+  const { silently, isSilent } = createSilence();
   const seen = new Set<string>();
   const pending = new Set<string>();
   const callLog = createCallLog();
@@ -64,7 +64,7 @@ export const createWriter = ({ directory }: { directory: string }) => {
   };
 
   const record = ({ kind, value }: { kind: DependencyKind; value: PathValue }) => {
-    if (output.isClosed() || state.silentDepth > 0) return;
+    if (output.isClosed() || isSilent()) return;
     const { entry: plainEntry } = recordingEntry({ kind, value });
     const { entry: moduleEntry } =
       kind === "read" && modules.isModuleRead
@@ -106,16 +106,6 @@ export const createWriter = ({ directory }: { directory: string }) => {
     pendingSourceHashes.set(filePath, sourceHash);
     record({ kind: "load", value: filePath });
     scheduleFlush();
-  };
-
-  const silently = <Result>({ run }: { run: () => Result }): Result => {
-    state.silentDepth += 1;
-    return withCleanup({
-      run,
-      cleanup: () => {
-        state.silentDepth -= 1;
-      },
-    });
   };
 
   const endTest = () => {

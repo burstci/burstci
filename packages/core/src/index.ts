@@ -9,7 +9,6 @@ export {
   guarded,
   guardedAsync,
   type ReportFailure,
-  reportToStandardError,
   withCleanup,
   withCleanupAsync,
 } from "./failure";
@@ -45,6 +44,7 @@ export { installChildProcessHooks } from "./recorder/child-process-hooks";
 export { type PathValue, pathValueSchema, recordingEntry } from "./recorder/entry-path";
 export { followFileReads } from "./recorder/follow-file-reads";
 export { withRecorder } from "./recorder/node-options";
+export { createSilence } from "./recorder/silence";
 export { type MethodName, wrapMethod } from "./recorder/wrap-function";
 export {
   applyEnvironment,

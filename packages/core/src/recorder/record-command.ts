@@ -49,7 +49,7 @@ export const recordCommand = ({
   file: PathValue;
   args: ReadonlyArray<string>;
   cwd: string;
-  environment?: NodeJS.ProcessEnv | null;
+  environment: NodeJS.ProcessEnv;
 }) => {
   const { parts, programs } = LAUNCHED_COMMANDS[launch]({
     file,
@@ -83,8 +83,7 @@ export const recordCommand = ({
     });
   writer.record({ kind: "exists", value: path.resolve(cwd) });
   const { opaque } = writer.silently({
-    run: () =>
-      isOpaqueCommand({ programs, cwd, searchPath: (environment ?? process.env).PATH ?? "" }),
+    run: () => isOpaqueCommand({ programs, cwd, searchPath: environment.PATH ?? "" }),
   });
   if (isUnfollowed && opaque) writer.record({ kind: "command", value: UNRECORDED_SUBPROCESS });
 };

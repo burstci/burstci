@@ -23,11 +23,8 @@ const writeCurrentTests = () => {
   });
 };
 
-const targetOf = ({ filename }: { filename: string }): { target: string } => ({
-  target: `${TRANSFORM_TARGET_PREFIX}${filename}`,
-});
-
-const startRecording = ({ target }: { target: string }) => {
+const startRecording = ({ filename }: { filename: string }) => {
+  const target = `${TRANSFORM_TARGET_PREFIX}${filename}`;
   const recording = createTestRecording();
   activeTargets.add(target);
   writeCurrentTests();
@@ -48,13 +45,11 @@ export const recordingTransform = <Result>({
 }: {
   filename: string;
   run: () => Result;
-}): Result => {
-  const { target } = targetOf({ filename });
-  return withCleanup({
-    run: () => duringTransform({ target, run }),
-    cleanup: startRecording({ target }).finish,
+}): Result =>
+  withCleanup({
+    run: () => duringTransform({ run }),
+    cleanup: startRecording({ filename }).finish,
   });
-};
 
 export const recordingTransformAsync = <Result>({
   filename,
@@ -62,10 +57,8 @@ export const recordingTransformAsync = <Result>({
 }: {
   filename: string;
   run: () => Promise<Result>;
-}): Promise<Result> => {
-  const { target } = targetOf({ filename });
-  return withCleanupAsync({
-    run: () => duringTransform({ target, run }),
-    cleanup: startRecording({ target }).finish,
+}): Promise<Result> =>
+  withCleanupAsync({
+    run: () => duringTransform({ run }),
+    cleanup: startRecording({ filename }).finish,
   });
-};
