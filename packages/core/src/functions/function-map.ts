@@ -1,47 +1,39 @@
-import { parseSync } from "oxc-parser/src-js/index.js";
 import { z } from "zod";
-import { attempt } from "../failure";
 import { textHash } from "../text-hash";
+import { type FoundFunction, parsedFunctions, parseSync } from "./parsed-functions";
 import { callInsertionsOf, type Insertion } from "./probes";
-import { type FunctionNode, isFunctionNode, isSyntaxNode, type SyntaxNode } from "./syntax";
+import { shapeHash } from "./shapes";
+import { describedStatements, pragmasOf, statementSchema } from "./statements";
 
 export const functionMapSchema = z.object({
-  moduleHash: z.string(),
+  pragmaHash: z.string(),
   functionHashes: z.array(z.string()),
+  statements: z.array(statementSchema),
 });
 
 export type FunctionMap = z.infer<typeof functionMapSchema>;
 
 export { parseSync };
 
-const childNodes = ({ node }: { node: object }): { children: SyntaxNode[] } => ({
-  children: Object.values(node)
-    .flatMap((value) => (Array.isArray(value) ? value : [value]))
-    .filter((value) => typeof value === "object" && isSyntaxNode(value)),
-});
-
-type FoundFunction = { node: FunctionNode; owner?: FunctionNode };
-
-const functionNodes = ({
-  node,
-  owner,
+export const functionMapOf = ({
+  parsed: { program, functions, comments },
 }: {
-  node: object;
-  owner?: FunctionNode;
-}): { functions: FoundFunction[] } => ({
-  functions: childNodes({ node }).children.flatMap((child) => {
-    const childOwner =
-      isSyntaxNode(node) && isFunctionNode(node) && child === node.body ? node : owner;
-    return [
-      ...(isFunctionNode(child) ? [{ node: child, owner: childOwner }] : []),
-      ...functionNodes({ node: child, owner: childOwner }).functions,
-    ];
-  }),
-});
-
-type BodyRange = { start: number; end: number };
-
-const OWNED_ELSEWHERE = "\u0000";
+  parsed: ReturnType<typeof parsedFunctions>;
+}): FunctionMap => {
+  if (program === undefined) return { pragmaHash: "", functionHashes: [], statements: [] };
+  const { statements, keepsTypes } = describedStatements({ program });
+  return {
+    pragmaHash: textHash({ text: pragmasOf({ comments }).pragmas.join("\n") }).hash,
+    functionHashes: functions.map(({ node }) => shapeHash({ value: node.body, keepsTypes }).hash),
+    statements: statements.map(({ hash, pure, names, exports, functionCount }) => ({
+      hash,
+      pure,
+      names,
+      exports,
+      functionCount,
+    })),
+  };
+};
 
 type Replacement = { start: number; end: number; text: string };
 
@@ -51,7 +43,7 @@ const replaced = ({
   replacements,
 }: {
   source: string;
-  range: BodyRange;
+  range: { start: number; end: number };
   replacements: Replacement[];
 }): { text: string } => {
   const ordered = [...replacements].sort((left, right) => left.start - right.start);
@@ -63,38 +55,6 @@ const replaced = ({
       )
       .join(""),
   };
-};
-
-const ownHash = ({
-  source,
-  range,
-  nested,
-}: {
-  source: string;
-  range: BodyRange;
-  nested: BodyRange[];
-}): { hash: string } =>
-  textHash({
-    text: replaced({
-      source,
-      range,
-      replacements: nested.map(({ start, end }) => ({ start, end, text: OWNED_ELSEWHERE })),
-    }).text,
-  });
-
-const bodyOf = ({ node }: { node: FunctionNode }): BodyRange => ({
-  start: node.body.start,
-  end: node.body.end,
-});
-
-export const parsedFunctions = ({ filePath, source }: { filePath: string; source: string }) => {
-  const parsed = attempt({ run: () => parseSync(filePath, source) });
-  const program =
-    parsed.kind === "succeeded" && parsed.value.errors.length === 0
-      ? parsed.value.program
-      : undefined;
-  const functions = program ? functionNodes({ node: program }).functions : [];
-  return { program, functions };
 };
 
 export const callInsertions = ({
@@ -113,27 +73,15 @@ export const instrumentSource = ({
   filePath: string;
   source: string;
 }): { code: string; functionMap: FunctionMap } => {
-  const { functions } = parsedFunctions({ filePath, source });
+  const parsed = parsedFunctions({ filePath, source });
+  const { functions } = parsed;
   const insertions = callInsertions({ filePath, functions });
-  const nestedBodies = Map.groupBy(functions, ({ owner }) => owner);
-  const nestedIn = ({ owner }: { owner?: FunctionNode }) =>
-    (nestedBodies.get(owner) ?? []).map(bodyOf);
   return {
     code: replaced({
       source,
       range: { start: 0, end: source.length },
       replacements: insertions.map(({ offset, text }) => ({ start: offset, end: offset, text })),
     }).text,
-    functionMap: {
-      moduleHash: ownHash({
-        source,
-        range: { start: 0, end: source.length },
-        nested: nestedIn({}),
-      }).hash,
-      functionHashes: functions.map(
-        ({ node }) =>
-          ownHash({ source, range: bodyOf({ node }), nested: nestedIn({ owner: node }) }).hash,
-      ),
-    },
+    functionMap: functionMapOf({ parsed }),
   };
 };

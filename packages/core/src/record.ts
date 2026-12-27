@@ -14,7 +14,7 @@ export const testDependenciesSchema = z.object({
 
 export type TestDependencies = z.infer<typeof testDependenciesSchema>;
 
-export const FORMAT_VERSION = 5;
+export const FORMAT_VERSION = 6;
 
 export const UNRECORDED_SUBPROCESS = "unrecorded subprocess";
 

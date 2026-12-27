@@ -43,9 +43,14 @@ On GitHub Actions, add [burstci/setup](https://github.com/burstci/setup) before 
 When a file changed only inside function bodies, only the test files that called one of those functions run.
 In `all` mode, the wrapper adds a call probe to each function of your source files before your transform runs, and keeps the source map pointing at your code.
 
+Changes outside function bodies are compared statement by statement:
+
+- Comments, formatting, and types select no tests.
+- A constant, class, or function that the file keeps to itself selects the test files that called a function using it.
+
 The whole file counts instead, so every test file that loaded it runs, when:
 
-- the change is outside function bodies, or in a file that is not JavaScript or TypeScript
+- the change is to an import, an export, or a statement that runs code when the file loads, or in a file that is not JavaScript or TypeScript
 - the test file started a child process or worker, or also read the file with `fs`
 - something outside the test files also loaded the file, such as a custom `testEnvironment`, `globalSetup`, or the Jest config
 - Node is older than 22.15
