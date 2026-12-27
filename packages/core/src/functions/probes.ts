@@ -13,8 +13,10 @@ const probeOf = ({ name, args }: { name: string; args: Array<string | number> })
 export const callProbeOf = ({ filePath, index }: { filePath: string; index: number }) =>
   probeOf({ name: CALL_PROBE_NAME, args: [filePath, index] });
 
-export const loadProbeOf = ({ filePath, sourceHash }: { filePath: string; sourceHash: string }) =>
+const loadProbeOf = ({ filePath, sourceHash }: { filePath: string; sourceHash: string }) =>
   probeOf({ name: LOAD_PROBE_NAME, args: [filePath, sourceHash] });
+
+export const shownIndexOf = ({ index }: { index: number }): number => -1 - index;
 
 const directiveSchema = z.object({ directive: z.string(), end: z.number() });
 
@@ -60,9 +62,8 @@ export const loadInsertionsOf = ({
   filePath: string;
   sourceHash: string;
   program?: { body: Array<{ end: number }> };
-}): Insertion[] => {
+}): Array<Insertion & { probe: string }> => {
   const offset = program?.body.at(-1)?.end;
-  return offset === undefined
-    ? []
-    : [{ offset, text: `;${loadProbeOf({ filePath, sourceHash })};` }];
+  const probe = loadProbeOf({ filePath, sourceHash });
+  return offset === undefined ? [] : [{ offset, probe, text: `;${probe};` }];
 };

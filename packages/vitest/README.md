@@ -53,9 +53,14 @@ Then `vitest run --mode all` runs every test and `vitest run` runs only the rela
 When a file changed only inside function bodies, only the test files that called one of those functions run.
 In `all` mode, the plugin adds a call probe to each function of your source files as Vitest transforms them, with a source map so errors keep pointing at your code.
 
+Changes outside function bodies are compared statement by statement:
+
+- Comments, formatting, and types select no tests, except a test that read the source text of a function (`toString()`). In a repository with a dependency that turns types into code, such as `typia`, a type change falls back to the whole file.
+- A constant, class, or function that the file keeps to itself selects the test files that called a function using it.
+
 The whole file counts instead, so every test file that loaded it runs, when:
 
-- the change is outside function bodies, or in a file that is not JavaScript or TypeScript, such as a `.vue` file
+- the change is to an import, an export, or a statement that runs code when the file loads, or in a file that is not JavaScript or TypeScript, such as a `.vue` file
 - the test file started a child process or worker, or also read the file with `fs` or `?raw`
 - coverage is enabled, in the run that recorded or in the run that selects
 - the recording run ran only some of the tests in each file (`-t`, tags, or `file:line`) or stopped early

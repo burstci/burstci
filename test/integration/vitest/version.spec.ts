@@ -27,7 +27,7 @@ describe("vitest 3.0.9, older than 3.1.0", () => {
   });
 
   test("runs every test in select mode", () => {
-    workspace.append({ file: "src/a.ts", content: "// x\n" });
+    workspace.append({ file: "src/a.ts", content: "globalThis.changed = 1\n" });
     expect(runVitest({ workspace, mode: "select" }).tests).toEqual(ALL_TESTS);
   });
 });

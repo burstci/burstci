@@ -48,7 +48,7 @@ module.exports = burstci({ testMatch: ['**/test/*.test.js'] }, { mode: process.e
   });
 
   test("runs every test in select mode", () => {
-    workspace.append({ file: "src/a.js", content: "// changed\n" });
+    workspace.append({ file: "src/a.js", content: "globalThis.changed = 1\n" });
     expect(run({ mode: "select" }).tests).toEqual(ALL_TESTS);
   });
 });

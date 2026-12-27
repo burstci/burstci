@@ -73,7 +73,7 @@ describe("bun reads and failures", () => {
     },
     {
       title: "a test file named with _test runs on its own changes",
-      write: { "src/underscore.ts": "export const underscore = () => 1 \n" },
+      write: { "src/underscore.ts": "export const underscore = () => 1 + 0\n" },
       summary: "2 pass 4 skip 0 fail",
     },
     {
