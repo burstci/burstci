@@ -1,7 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import vm from "node:vm";
 import {
-  coreEnvironment,
   createSilence,
   followFileReads,
   installChildProcessHooks,
@@ -11,6 +10,7 @@ import {
   wrapMethod,
 } from "@burstci/core";
 import { z } from "zod";
+import { currentTests } from "./current-tests";
 import { jestRecordingEnvironment } from "./shared-state";
 import { followWorkerThreads } from "./worker-threads";
 
@@ -32,9 +32,6 @@ const recordAll = ({ kind, value }: { kind: DependencyKind; value: PathValue }) 
     recorder.record({ entry });
   });
 };
-
-const currentTests = (): string[] =>
-  coreEnvironment.read().values.BURSTCI_CURRENT_TESTS?.split("\n") ?? [];
 
 const transforms = new AsyncLocalStorage<true>();
 
