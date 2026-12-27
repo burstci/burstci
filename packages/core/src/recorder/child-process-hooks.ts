@@ -1,6 +1,7 @@
 import childProcess from "node:child_process";
 import { z } from "zod";
 import { pathValueSchema, toPathString } from "./entry-path";
+import { repositoryRoot } from "./git-command";
 import { withRecorder } from "./node-options";
 import { type Launch, recordCommand } from "./record-command";
 import { type ArgumentList, type MethodName, wrapMethod } from "./wrap-function";
@@ -56,6 +57,7 @@ export const childEnvironment = ({
       ...base,
       NODE_OPTIONS: withRecorder({ nodeOptions: base.NODE_OPTIONS ?? "" }).nodeOptions,
       BURSTCI_RECORDING_DIRECTORY: directory,
+      BURSTCI_REPOSITORY_ROOT: repositoryRoot,
       BURSTCI_CURRENT_TESTS: writer.currentTests().join("\n"),
     },
   };

@@ -2,7 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { UNRECORDED_SUBPROCESS } from "../record";
 import { type PathValue, toPathString } from "./entry-path";
-import { isOpaqueCommand, launchedBrowser, readsOnlyNamedFiles } from "./opaque-command";
+import { isGitElsewhere } from "./git-command";
+import {
+  isOpaqueCommand,
+  launchedBrowser,
+  programFile,
+  readsOnlyNamedFiles,
+} from "./opaque-command";
 import { programOf, shellCommands } from "./shell-command";
 import type { Writer } from "./writer";
 
@@ -17,18 +23,28 @@ const isText = (value?: string): value is string => value !== undefined;
 type LaunchedCommand = (input: { file: PathValue; text?: string; args: ReadonlyArray<string> }) => {
   parts: PathValue[];
   programs: string[];
+  commands: string[][];
 };
 
 const LAUNCHED_COMMANDS: Record<Launch, LaunchedCommand> = {
-  fork: ({ file, args }) => ({ parts: [file, ...args], programs: [process.execPath] }),
+  fork: ({ file, args }) => ({
+    parts: [file, ...args],
+    programs: [process.execPath],
+    commands: [],
+  }),
   shell: ({ file, text, args }) => {
     const { commands } = shellCommands({ command: [text, ...args].filter(isText).join(" ") });
     return {
       parts: [file, ...commands.flat()],
       programs: commands.map((words) => programOf({ words }).program).filter(isText),
+      commands,
     };
   },
-  file: ({ file, text, args }) => ({ parts: [file, ...args], programs: [text].filter(isText) }),
+  file: ({ file, text, args }) => ({
+    parts: [file, ...args],
+    programs: [text].filter(isText),
+    commands: [[text, ...args].filter(isText)],
+  }),
 };
 
 export const recordCommand = ({
@@ -46,18 +62,26 @@ export const recordCommand = ({
   cwd: string;
   environment?: NodeJS.ProcessEnv;
 }) => {
-  const { parts, programs } = LAUNCHED_COMMANDS[launch]({
+  const { parts, programs, commands } = LAUNCHED_COMMANDS[launch]({
     file,
     text: toPathString({ value: file }).text,
     args,
   });
+  const searchPath = environment.PATH ?? "";
   const { namesItsFiles } = writer.silently({
     run: () => ({
-      namesItsFiles: readsOnlyNamedFiles({
-        programs,
-        parts: parts.map((part) => toPathString({ value: part }).text).filter(isText),
-        cwd,
-      }),
+      namesItsFiles:
+        readsOnlyNamedFiles({
+          programs,
+          parts: parts.map((part) => toPathString({ value: part }).text).filter(isText),
+          cwd,
+        }) ||
+        isGitElsewhere({
+          commands,
+          programFileOf: (program) => programFile({ program, cwd, searchPath }),
+          cwd,
+          environment,
+        }),
     }),
   });
   const isUnfollowed = !namesItsFiles && !launchedBrowser();
@@ -78,7 +102,7 @@ export const recordCommand = ({
     });
   writer.record({ kind: "exists", value: path.resolve(cwd) });
   const { opaque } = writer.silently({
-    run: () => isOpaqueCommand({ programs, cwd, searchPath: environment.PATH ?? "" }),
+    run: () => isOpaqueCommand({ programs, cwd, searchPath }),
   });
   if (isUnfollowed && opaque) writer.record({ kind: "command", value: UNRECORDED_SUBPROCESS });
 };

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { guarded } from "../failure";
 import { instrumentSource } from "../functions/function-map";
 import { toPathString } from "./entry-path";
+import { repositoryRoot } from "./git-command";
 import type { Writer } from "./writer";
 
 type ResolveFilename = (request: string, parent?: object, isMain?: boolean) => string;
@@ -122,6 +123,7 @@ export const installWorkerThreadHook = ({
             env: {
               ...environment,
               BURSTCI_RECORDING_DIRECTORY: directory,
+              BURSTCI_REPOSITORY_ROOT: repositoryRoot,
               BURSTCI_CURRENT_TESTS: writer.currentTests().join("\n"),
             },
           },

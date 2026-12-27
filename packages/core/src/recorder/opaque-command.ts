@@ -37,7 +37,7 @@ export const launchedBrowser = (): boolean => {
   return BROWSER_LAUNCHER.test(caller) && !APPLICATION_LAUNCHER.test(stack);
 };
 
-const programFile = ({
+export const programFile = ({
   program,
   cwd,
   searchPath,
