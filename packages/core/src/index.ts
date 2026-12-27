@@ -9,6 +9,7 @@ export {
   guarded,
   guardedAsync,
   type ReportFailure,
+  reportToStandardError,
   withCleanup,
   withCleanupAsync,
 } from "./failure";
@@ -40,8 +41,9 @@ export {
   UNRECORDED_SUBPROCESS,
 } from "./record";
 export { createCallRecorderOfEveryTest } from "./recorder/calls-of-every-test";
-export { COMMAND_METHODS } from "./recorder/child-process-hooks";
+export { installChildProcessHooks } from "./recorder/child-process-hooks";
 export { type PathValue, pathValueSchema, recordingEntry } from "./recorder/entry-path";
+export { followFileReads } from "./recorder/follow-file-reads";
 export { gitEnvironment } from "./recorder/git-environment";
 export { withRecorder } from "./recorder/node-options";
 export { type MethodName, wrapMethod } from "./recorder/wrap-function";

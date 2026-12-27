@@ -37,7 +37,7 @@ const FOLLOWED = {
   addressed:
     "const cwd = repository(); git(cwd, ['remote', 'add', 'origin', 'git@example.com:shop.git']); git(cwd, ['remote', '-v']); git(repository(), ['push', '-q', repository(), 'HEAD:refs/heads/tea'])",
   chosen:
-    "const cwd = repository(); git(made(), ['-C', cwd, '-c', 'user.name=tea', 'commit', '--allow-empty', '-m', 'add $5 tea'], { GIT_EDITOR: 'true' })",
+    "const cwd = repository(); git(made(), ['-C', cwd, '-c', 'user.name=tea', '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', 'add $5 tea'], { GIT_EDITOR: 'true' })",
   housed:
     "const cwd = made(); fs.writeFileSync(path.join(cwd, '.gitconfig'), '# shop\\n[user]\\n\\tname = \"tea shop\"\\n'); git(repository(), ['status'], { HOME: cwd, XDG_CONFIG_HOME: cwd, GIT_CONFIG_GLOBAL: '/dev/null' })",
   merged:
@@ -47,6 +47,11 @@ const FOLLOWED = {
 
 const UNFOLLOWED = {
   aliased: "git(configured('[alias]\\n\\tshow = !cat\\n'), ['status'])",
+  signed:
+    "git(repository(), ['-c', 'commit.gpgsign=true', 'commit', '--allow-empty', '-m', 'tea'])",
+  signer:
+    "const cwd = made(); fs.writeFileSync(path.join(cwd, 'gpg'), '#!/bin/sh\\n', { mode: 0o755 }); git(repository(), ['status'], { PATH: cwd + ':' + process.env.PATH })",
+  keyed: "git(repository(), ['status'], { GNUPGHOME: path.join(project, 'src') })",
   borrowed: "const cwd = made(); git(cwd, ['status'], { PATH: path.join(project, 'tools') })",
   copied:
     "const cwd = made(); fs.writeFileSync(path.join(cwd, 'git'), '#!/bin/sh\\n', { mode: 0o755 }); git(cwd, ['status'], { PATH: cwd })",
@@ -126,7 +131,3 @@ export const FILES = {
 };
 
 export const UNFOLLOWED_TESTS = Object.keys(testFiles(UNFOLLOWED)).sort();
-
-export const TESTS = Object.keys(FILES)
-  .filter((file) => file.startsWith("test/"))
-  .sort();

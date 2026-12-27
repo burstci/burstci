@@ -1,14 +1,18 @@
-import fs from "node:fs";
 import vm from "node:vm";
 import {
-  type MethodName,
+  coreEnvironment,
+  followFileReads,
+  installChildProcessHooks,
   type PathValue,
-  pathValueSchema,
   recordingEntry,
+  reportToStandardError,
+  TRANSFORM_TARGET_PREFIX,
+  UNRECORDED_SUBPROCESS,
   wrapMethod,
 } from "@burstci/core";
 import { z } from "zod";
-import { followStartedPrograms } from "./started-programs";
+import { jestRecordingEnvironment } from "./shared-state";
+import { followWorkerThreads } from "./worker-threads";
 
 type DependencyKind = "read" | "exists" | "list" | "module" | "command";
 type ActiveRecorder = { record: (input: { entry?: string }) => void };
@@ -26,6 +30,12 @@ const recordAll = ({ kind, value }: { kind: DependencyKind; value: PathValue }) 
     recorder.record({ entry });
   });
 };
+
+const currentTests = (): string[] =>
+  coreEnvironment.read().values.BURSTCI_CURRENT_TESTS?.split("\n") ?? [];
+
+const isTransforming = (): boolean =>
+  currentTests().some((test) => test.startsWith(TRANSFORM_TARGET_PREFIX));
 
 const filenameSourceSchema = z.union([
   z.string(),
@@ -61,36 +71,22 @@ const install = () => {
         value: filenameOf({ options: filenameSourceSchema.safeParse(args[2]).data }).filename,
       }),
   });
-  followStartedPrograms({ onStart: ({ name }) => recordAll({ kind: "command", value: name }) });
-  const methods: Array<[MethodName<typeof fs>, DependencyKind]> = [
-    ["readFileSync", "read"],
-    ["readFile", "read"],
-    ["existsSync", "exists"],
-    ["statSync", "exists"],
-    ["stat", "exists"],
-    ["readdirSync", "list"],
-    ["readdir", "list"],
-  ];
-  const promiseMethods: Array<[MethodName<typeof fs.promises>, DependencyKind]> = [
-    ["readFile", "read"],
-    ["stat", "exists"],
-    ["access", "exists"],
-    ["readdir", "list"],
-  ];
-  methods.forEach(([name, kind]) => {
-    wrapMethod({
-      owner: fs,
-      name,
-      before: ({ args }) => recordAll({ kind, value: pathValueSchema.safeParse(args[0]).data }),
-    });
+  const isRecording = () => activeRecorders.size > 0;
+  followWorkerThreads({ onStart: () => recordAll({ kind: "command", value: "worker" }) });
+  installChildProcessHooks({
+    isRecording,
+    directory: jestRecordingEnvironment.read().values.BURSTCI_RECORDING_DIRECTORY,
+    writer: {
+      record: ({ kind, value }) => {
+        if (value === UNRECORDED_SUBPROCESS && isTransforming()) return;
+        recordAll({ kind, value });
+      },
+      silently: ({ run }) => run(),
+      reportFailure: reportToStandardError,
+      currentTests,
+    },
   });
-  promiseMethods.forEach(([name, kind]) => {
-    wrapMethod({
-      owner: fs.promises,
-      name,
-      before: ({ args }) => recordAll({ kind, value: pathValueSchema.safeParse(args[0]).data }),
-    });
-  });
+  followFileReads({ isRecording, record: recordAll });
 };
 
 export const activate = ({ recorder }: { recorder: ActiveRecorder }) => {

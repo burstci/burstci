@@ -3,7 +3,7 @@ import { z } from "zod";
 import { pathValueSchema, toPathString } from "./entry-path";
 import { gitAtStart } from "./git-command";
 import { withRecorder } from "./node-options";
-import { type Launch, recordCommand } from "./record-command";
+import { type CommandWriter, type Launch, recordCommand } from "./record-command";
 import { type ArgumentList, type MethodName, wrapMethod } from "./wrap-function";
 import type { Writer } from "./writer";
 
@@ -11,7 +11,7 @@ const commandArgumentsSchema = z.array(z.string());
 
 const POSITION_AFTER_ARGUMENTS = 2;
 const POSITION_AFTER_COMMAND = 1;
-export const COMMAND_METHODS = [
+const COMMAND_METHODS = [
   "spawn",
   "spawnSync",
   "execFile",
@@ -49,7 +49,7 @@ export const childEnvironment = ({
   directory,
 }: {
   environment?: NodeJS.ProcessEnv;
-  writer: Writer;
+  writer: Pick<Writer, "currentTests">;
   directory: string;
 }): { environment: NodeJS.ProcessEnv } => {
   const base = environment ?? process.env;
@@ -113,9 +113,11 @@ const withOptions = ({
 export const installChildProcessHooks = ({
   writer,
   directory,
+  isRecording = () => true,
 }: {
-  writer: Writer;
+  writer: CommandWriter & Pick<Writer, "currentTests" | "reportFailure">;
   directory: string;
+  isRecording?: () => boolean;
 }) => {
   COMMAND_METHODS.forEach((name) => {
     const argumentsOf = ({ args }: { args: ReadonlyArray<CommandArgument> }) => {
@@ -128,6 +130,7 @@ export const installChildProcessHooks = ({
       owner: childProcess,
       name,
       before: ({ args }) => {
+        if (!isRecording()) return;
         const { index, options } = argumentsOf({ args });
         const [command, maybeArguments] = args;
         const commandArguments =
@@ -145,6 +148,7 @@ export const installChildProcessHooks = ({
         });
       },
       replaceArguments: ({ args }) => {
+        if (!isRecording()) return { args };
         const { index, options } = argumentsOf({ args });
         const { environment } = childEnvironment({
           environment: options?.env,

@@ -1,0 +1,84 @@
+import { beforeAll, describe, expect, test } from "vitest";
+import {
+  createWorkspace,
+  installBurstci,
+  type NodeVersion,
+  ranTests,
+} from "../../helpers/workspace";
+
+const JEST_VERSIONS: { version: string; node: NodeVersion }[] = [
+  { version: "27.5.1", node: "oldest" },
+  { version: "30.2.0", node: "current" },
+];
+const TEST_RESULT = /(?:PASS|FAIL) .*?(test\/[a-z]+\.test\.js)/g;
+const starting = ({ call }: { call: string }) =>
+  `const { execFileSync, execSync } = require('child_process')
+test('starts a program', () => expect(String(${call}).trim()).toBe('tea'))
+`;
+const GIT_IN_ITS_OWN_REPOSITORY = `const { execFileSync } = require('child_process')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+test('runs git', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'burstci-git-'))
+  execFileSync('git', ['init', '-q'], { cwd })
+  execFileSync(process.execPath, [path.resolve('shop/status.js')], { cwd })
+})
+`;
+const TRANSFORM = `const { execFileSync } = require('child_process')
+exports.process = (source) => {
+  execFileSync('sh', ['-c', 'true'])
+  return { code: source.replace('TRANSFORMED', '1') }
+}
+`;
+
+describe.each(JEST_VERSIONS)("jest $version tests that start programs", ({ version, node }) => {
+  const workspace = createWorkspace({ name: `jest-programs-${version}`, node });
+  const run = ({ mode }: { mode: "all" | "select" }) =>
+    ranTests({
+      ...workspace.run({ command: "npx", args: ["jest"], environment: { FIXTURE_MODE: mode } }),
+      pattern: TEST_RESULT,
+    }).tests;
+
+  beforeAll(() => {
+    workspace.reset();
+    workspace.write({
+      files: {
+        "package.json": '{ "name": "fixture", "private": true }\n',
+        ".gitignore": "node_modules/\n.burstci/\n",
+        "jest.config.js":
+          "module.exports = require('@burstci/jest')({ testEnvironment: 'node', transform: { 'plain': '<rootDir>/transform.js' } }, { mode: process.env.FIXTURE_MODE })\n",
+        "transform.js": TRANSFORM,
+        "shop/tea.txt": "tea\n",
+        "shop/print.js":
+          "process.stdout.write(require('fs').readFileSync(require('path').join(__dirname, 'tea.txt'), 'utf8'))\n",
+        "shop/status.js": "require('child_process').execFileSync('git', ['status'])\n",
+        "shop/print.sh": "cat shop/tea.txt\n",
+        "test/git.test.js": GIT_IN_ITS_OWN_REPOSITORY,
+        "test/named.test.js": starting({ call: "execSync('cat shop/tea.txt')" }),
+        "test/plain.test.js": "test('plain', () => expect(TRANSFORMED).toBe(1))\n",
+        "test/shell.test.js": starting({ call: "execFileSync('sh', ['shop/print.sh'])" }),
+        "test/stripped.test.js": starting({
+          call: "execFileSync(process.execPath, ['shop/print.js'], { env: { PATH: process.env.PATH } })",
+        }),
+      },
+    });
+    workspace.succeed({ command: "npm", args: ["install", "--save-dev", `jest@${version}`] });
+    installBurstci({ workspace, packages: ["core", "jest"] });
+    workspace.commit();
+    expect(run({ mode: "all" })).toHaveLength(5);
+  });
+
+  test("only a test that starts a shell script always runs", () => {
+    expect(run({ mode: "select" })).toEqual(["test/shell.test.js"]);
+  });
+
+  test("a change to a file a program read runs the tests that started it", () => {
+    workspace.write({ files: { "shop/tea.txt": "tea\n\n" } });
+    expect(run({ mode: "select" })).toEqual([
+      "test/named.test.js",
+      "test/shell.test.js",
+      "test/stripped.test.js",
+    ]);
+  });
+});
