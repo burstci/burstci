@@ -15,6 +15,7 @@ import {
   pragmasOf,
   statementSchema,
 } from "./statements";
+import type { SyntaxNode } from "./syntax";
 
 export const functionMapSchema = z.object({
   pragmaHash: z.string(),
@@ -36,6 +37,11 @@ const NO_FUNCTIONS: FunctionMap = {
   statements: [],
 };
 
+const declaresProperties = ({ node }: FoundFunction): boolean => {
+  const parameters: SyntaxNode[] = Reflect.get(node, "params");
+  return parameters.some(({ type }) => type === "TSParameterProperty");
+};
+
 export const functionMapOf = ({
   parsed: { program, functions, comments },
   source,
@@ -48,7 +54,12 @@ export const functionMapOf = ({
   return {
     described,
     functionMap: {
-      pragmaHash: textHash({ text: pragmasOf({ comments }).pragmas.join("\n") }).hash,
+      pragmaHash: textHash({
+        text: [
+          ...pragmasOf({ comments }).pragmas,
+          ...(functions.some(declaresProperties) ? ["parameter properties"] : []),
+        ].join("\n"),
+      }).hash,
       typesHash: textHash({
         text: [
           ...typeNodes({ node: program }).types.map(({ start, end }) => source.slice(start, end)),

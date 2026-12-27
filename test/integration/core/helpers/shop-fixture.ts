@@ -128,6 +128,11 @@ export const EDITS: { title: string; from: string; to: string; tests: string[] }
 export const WHOLE_FILE_EDITS = [
   { title: "a decorated class", from: "const cache", to: "@known class Tagged {}\nconst cache" },
   { title: "a class built with a decorated method", from: "add() {", to: "@known add() {" },
+  {
+    title: "a parameter that Node cannot strip",
+    from: "class Counter {",
+    to: "class Counter { constructor(private from = 0) {}",
+  },
   { title: "an import", from: "from 'node:path'", to: "from 'node:path/posix'" },
   {
     title: "the last use of an import",
