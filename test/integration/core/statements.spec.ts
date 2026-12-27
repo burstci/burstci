@@ -52,22 +52,32 @@ describe("core statements outside functions on the latest Node", () => {
     expect(changed({ from, to }).tests).toEqual(NAMES.map((name) => testOf({ name })));
   });
 
-  test("a type or comment change runs every test when a dependency reads types", () => {
-    latest.write({
-      files: {
-        "src/shop.mts": SHOP,
-        "tools/package.json": '{ "name": "tools", "devDependencies": { "typia": "13.0.2" } }\n',
-      },
-    });
+  test.each([
+    {
+      reader: "a dependency reads types and comments",
+      file: "tools/package.json",
+      content: '{ "name": "tools", "devDependencies": { "typia": "13.0.2" } }\n',
+      commentTests: NAMES,
+    },
+    {
+      reader: "Vue components read types",
+      file: "tools/Shelf.vue",
+      content: '<script setup lang="ts">\ndefineProps<{ open?: boolean }>()\n</script>\n',
+      commentTests: [],
+    },
+  ])("a type change runs every test when $reader", ({ file, content, commentTests }) => {
+    fs.rmSync(latest.inside({ file: "tools" }).filePath, { recursive: true, force: true });
+    latest.write({ files: { "src/shop.mts": SHOP, [file]: content } });
     latest.commit();
     run({ mode: "all" });
     expect(run({ mode: "select" }).tests).toEqual([]);
     [
-      { from: "price: Price }", to: "price: string }" },
-      { from: "(side: number)", to: "(side?: number)" },
-      { from: "/** Shop rates. */", to: "/** @minimum 3 */" },
-    ].forEach((edit) => {
-      expect(changed(edit).tests).toEqual(NAMES.map((name) => testOf({ name })));
+      { from: "price: Price }", to: "price: string }", tests: NAMES },
+      { from: "(side: number)", to: "(side?: number)", tests: NAMES },
+      { from: "/** Shop rates. */", to: "/** @vue-ignore */", tests: NAMES },
+      { from: "/** Shop rates. */", to: "/** @minimum 3 */", tests: commentTests },
+    ].forEach(({ from, to, tests }) => {
+      expect(changed({ from, to }).tests).toEqual(tests.map((name) => testOf({ name })));
     });
   });
 });
