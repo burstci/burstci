@@ -5,14 +5,13 @@ import {
   type PathValue,
   pathValueSchema,
   recordingEntry,
-  withCleanup,
   wrapMethod,
 } from "@burstci/core";
 import { z } from "zod";
 import { followStartedPrograms } from "./started-programs";
 
 type DependencyKind = "read" | "exists" | "list" | "module" | "command";
-type ActiveRecorder = { record: (input: { entry: string }) => void };
+type ActiveRecorder = { record: (input: { entry?: string }) => void };
 
 const activeRecorders = new Set<ActiveRecorder>();
 const installation: {
@@ -20,25 +19,9 @@ const installation: {
   toEntry?: (input: { kind: DependencyKind; value: PathValue }) => { entry?: string };
 } = { installed: false };
 
-const moduleLoads = { depth: 0 };
-
-export const readingModule = <Result>({ run }: { run: () => Result }): Result => {
-  moduleLoads.depth += 1;
-  return withCleanup({
-    run,
-    cleanup: () => {
-      moduleLoads.depth -= 1;
-    },
-  });
-};
-
 const recordAll = ({ kind, value }: { kind: DependencyKind; value: PathValue }) => {
   if (activeRecorders.size === 0 || !installation.toEntry) return;
-  const { entry } = installation.toEntry({
-    kind: kind === "read" && moduleLoads.depth > 0 ? "module" : kind,
-    value,
-  });
-  if (entry === undefined) return;
+  const { entry } = installation.toEntry({ kind, value });
   activeRecorders.forEach((recorder) => {
     recorder.record({ entry });
   });

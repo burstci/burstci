@@ -5,7 +5,7 @@ import {
   type NodeVersion,
   ranTests,
 } from "../../helpers/workspace";
-import { CART, CONFIG, config, FILES } from "./helpers/functions-fixture";
+import { CART, CONFIG, FILES } from "./helpers/functions-fixture";
 
 const JEST_VERSIONS: { version: string; node: NodeVersion }[] = [
   { version: "27.5.1", node: "oldest" },
@@ -60,11 +60,6 @@ describe.each(JEST_VERSIONS)("jest $version functions", ({ version, node }) => {
     workspace.write({ files: { [file]: FILES[file] } });
     return result;
   };
-  const recordWith = ({ settings }: { settings: string }) => {
-    workspace.write({ files: { "jest.config.js": settings } });
-    return run({ mode: "all" });
-  };
-
   beforeAll(() => {
     workspace.reset();
     workspace.write({
@@ -169,21 +164,15 @@ describe.each(JEST_VERSIONS)("jest $version functions", ({ version, node }) => {
     expect(tests).toEqual(["test/exports.test.js", "test/label.test.js"]);
   });
 
-  test("the default transform and a preset are followed by function", () => {
-    const change = { from: "price * rate", to: "rate * price" };
-    const labels = "'<rootDir>/test/(label|exports)'";
-    const skipLabels = ` testPathIgnorePatterns: [${labels}],`;
-    recordWith({ settings: config({ settings: skipLabels }) });
-    const byDefault = select(change);
-    workspace.write({
-      files: {
-        "preset/jest-preset.js": `module.exports = { transform: { '\\\\.js$': 'babel-jest' } }\n`,
-      },
+  test("a transform that returns an unusable source map is followed by function", () => {
+    const { output } = run({ mode: "all", environment: { LABEL_MAP: "not a map" } });
+    const { tests } = select({
+      file: "src/label.js",
+      from: "return text",
+      to: "return String(text)",
     });
-    recordWith({ settings: config({ settings: `${skipLabels} preset: '<rootDir>/preset',` }) });
-    const withPreset = select(change);
-    recordWith({ settings: CONFIG });
-    expect(byDefault.tests).toEqual([...WHOLE_FILE, "test/total.test.js"]);
-    expect(withPreset.tests).toEqual([...WHOLE_FILE, "test/total.test.js"]);
+    run({ mode: "all" });
+    expect(output).not.toContain("FAIL ");
+    expect(tests).toEqual(["test/label.test.js"]);
   });
 });

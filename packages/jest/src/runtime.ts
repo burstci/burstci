@@ -1,6 +1,6 @@
 import { constructible, installProbes, withRecorder } from "@burstci/core";
 import { z } from "zod";
-import { activate, deactivate, readingModule } from "./file-hooks";
+import { activate, deactivate } from "./file-hooks";
 import { closeOpenRuntime, trackOpenRuntime } from "./open-runtime";
 import { writeRecording } from "./recording-file";
 import { jestRecordingEnvironment } from "./shared-state";
@@ -22,9 +22,6 @@ const environmentSchema = z.looseObject({
 const sandboxSchema = z.object({
   global: z.custom<object>((value) => typeof value === "object" && value !== null),
 });
-const readFileSchema = z.custom<(filePath: string) => string>(
-  (value) => typeof value === "function",
-);
 const runtimeConstructorSchema = z.custom<RuntimeConstructor>(
   (value) => typeof value === "function",
 );
@@ -81,13 +78,6 @@ const createRuntime = ({ args }: { args: Array<object | string> }) => {
   });
   const runtime = runtimeSchema.parse(Reflect.construct(OriginalRuntime, args));
   const { teardown } = runtime;
-  const { data: readFile } = readFileSchema.safeParse(Reflect.get(runtime, "readFile"));
-  if (readFile)
-    Object.defineProperty(runtime, "readFile", {
-      configurable: true,
-      value: (filePath: string) =>
-        readingModule({ run: () => Reflect.apply(readFile, runtime, [filePath]) }),
-    });
   return Object.defineProperty(runtime, "teardown", {
     configurable: true,
     value: () => {

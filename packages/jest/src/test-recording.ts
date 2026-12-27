@@ -4,8 +4,8 @@ export const createTestRecording = () => {
   const dependencies = new Set<string>();
   const calls = new Map<string, Set<number>>();
   const sourceHashes = new Map<string, string>();
-  const record = ({ entry }: { entry: string }) => {
-    dependencies.add(entry);
+  const record = ({ entry }: { entry?: string }) => {
+    if (entry !== undefined) dependencies.add(entry);
   };
   return {
     dependencies,
@@ -13,13 +13,10 @@ export const createTestRecording = () => {
     sourceHashes,
     record,
     recordCall: ({ filePath, index }: { filePath: string; index: number }) => {
-      const indices = calls.get(filePath);
-      if (indices) indices.add(index);
-      else calls.set(filePath, new Set([index]));
+      calls.set(filePath, (calls.get(filePath) ?? new Set()).add(index));
     },
     recordLoadedSource: ({ filePath, sourceHash }: { filePath: string; sourceHash: string }) => {
-      const { entry } = recordingEntry({ kind: "load", value: filePath });
-      if (entry !== undefined) record({ entry });
+      record(recordingEntry({ kind: "load", value: filePath }));
       sourceHashes.set(filePath, sourceHash);
     },
   };

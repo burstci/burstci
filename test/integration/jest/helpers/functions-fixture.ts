@@ -19,11 +19,29 @@ module.exports = {
   process: (source) => {
     if (source.includes('__burstciCall') && process.env.REFUSE_PROBES) throw new Error('refused')
     fs.readFileSync(__dirname + '/label.txt')
-    return { code: source.replace("'label'", "'made'") }
+    const code = source.replace("'label'", "'made'")
+    const allowsText = require('jest/package.json').version.startsWith('27.')
+    return allowsText ? code : { code, map: process.env.LABEL_MAP }
   },
 }
 `,
   "transformers/label.txt": "one\n",
+  "transformers/text-map.js": `const { default: babelJest } = require('babel-jest')
+const { process } = babelJest.createTransformer()
+module.exports = {
+  process: (source, filename, options) => {
+    const { code, map } = process(source, filename, options)
+    return { code, map: JSON.stringify(map) }
+  },
+}
+`,
+  "transformers/ts-jest/index.js": `module.exports = {
+  process: (source) => {
+    if (source.includes('__burstciCall')) throw new Error('unexpected type')
+    return { code: source }
+  },
+}
+`,
   "test/total.test.js":
     "const { total } = require('../src/cart')\ntest('total', () => expect(total(2)).toBe(4))\n",
   "test/discount.test.js":
@@ -31,8 +49,9 @@ module.exports = {
   "test/import.test.js":
     "const cart = require('../src/cart')\ntest('import', () => expect(Object.keys(cart)).toHaveLength(4))\n",
   "test/read.test.js": `const fs = require('fs')
-const { discount } = require('../src/cart')
+const { discount, total } = require('../src/cart')
 test('read', () => {
+  expect(total(2)).toBe(4)
   expect(fs.readFileSync(require.resolve('../src/cart'), 'utf8')).toContain('total')
   expect(discount(2)).toBe(1)
 })

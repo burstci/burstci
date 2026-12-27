@@ -38,6 +38,20 @@ module.exports = require("@burstci/jest")(
 記録する時は、Jest が前回の実行でキャッシュした変換結果を使わないので、これらの変換をもう一度実行します。
 GitHub Actions では、記録を残すためにテストの step の前に [burstci/setup](https://github.com/burstci/setup) を足し、[GitHub Actions](../../README.ja.md#github-actions) の例のように workflow で `TEST_MODE` を渡します。
 
+## 関数単位の選択
+
+ファイルの変更が関数の中だけなら、その関数を呼んだテストファイルだけを流します。
+`all` モードの時に、設定された `transform` の前に、ソースの各関数へ呼び出しの印を差し込みます。source map は元のコードを指したままです。
+
+次の時はファイル単位に戻し、そのファイルを読み込んだテストファイルを全部流します。
+
+- 変更が関数の外にある、または JavaScript・TypeScript 以外のファイルの変更
+- テストファイルが子プロセスや worker を起こした、または同じファイルを `fs` でも読んだ
+- `ts-jest` か `jest-preset-angular` が、オプションの `isolatedModules: true` なしで変換している (渡されたコードの型を調べるため)
+- 記録した回か選ぶ回で、カバレッジが有効
+- 記録した回が、ファイルの中の一部のテストだけを流した (`-t`)、または途中で止まった
+- 記録した回が使っている間に、そのファイルを編集した
+
 ## 分かっている制約
 
 - CLI に `--reporters` を渡すと burstci の reporter が外れ、記録が残りません (選ぶ方は動きます)。
