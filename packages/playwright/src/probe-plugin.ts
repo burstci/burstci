@@ -46,8 +46,8 @@ const addProbes = ({ babel, file }: { babel: Babel; file: SourceFile }) => {
   const bodies = new Map(
     nodesIn({ node: file.ast.program }).nodes.flatMap((node) => {
       if (!isNode(Reflect.get(node, "body"))) return [];
-      const { data } = functionSchema.safeParse(node);
-      return data ? [[data.body.extra?.parenStart ?? data.body.start, node] as const] : [];
+      const { body } = functionSchema.parse(node);
+      return [[body.extra?.parenStart ?? body.start, node] as const];
     }),
   );
   const targets = calls.map(({ bodyStart, probe }) => ({

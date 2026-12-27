@@ -17,7 +17,9 @@ export const functionProbes = ({ filePath, source }: { filePath: string; source:
       bodyStart: node.body.start,
       probe: callProbeOf({ filePath, index }),
     })),
-    loads: program ? [loadProbeOf({ filePath, sourceHash })] : [],
+    loads: loadInsertionsOf({ filePath, sourceHash, program }).map(() =>
+      loadProbeOf({ filePath, sourceHash }),
+    ),
   };
 };
 

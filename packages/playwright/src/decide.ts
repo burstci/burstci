@@ -7,7 +7,6 @@ import {
   reportPlan,
   withRecorder,
 } from "@burstci/core";
-import { activeRecorder } from "@burstci/core/recorder-handle";
 import {
   type PlaywrightState,
   playwrightEnvironment,
@@ -84,10 +83,7 @@ export const decide = ({
   modeOption: ModeOption;
 }): { state: PlaywrightState } => {
   const saved = savedState();
-  if (saved.state) {
-    activeRecorder().recorder?.writer.countLoadedAsWhole({ reason: "loaded by the config" });
-    return { state: saved.state };
-  }
+  if (saved.state) return { state: saved.state };
   const { state } = planHere({ configDirectory, modeOption });
   prepareRecording({ state });
   saveState({ state });

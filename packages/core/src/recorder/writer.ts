@@ -22,7 +22,6 @@ export const createWriter = ({ directory }: { directory: string }) => {
   };
 
   const seen = new Set<string>();
-  const loadedFiles = new Set<string>();
   const pending = new Set<string>();
   const callLog = createCallLog();
   const pendingSourceHashes = new Map<string, string>();
@@ -104,7 +103,6 @@ export const createWriter = ({ directory }: { directory: string }) => {
     filePath: string;
     sourceHash: string;
   }) => {
-    loadedFiles.add(filePath);
     pendingSourceHashes.set(filePath, sourceHash);
     record({ kind: "load", value: filePath });
     scheduleFlush();
@@ -134,14 +132,6 @@ export const createWriter = ({ directory }: { directory: string }) => {
     state.tests = next;
   };
 
-  const countLoadedAsWhole = ({ reason }: { reason: string }) => {
-    flush();
-    loadedFiles.forEach((filePath) => {
-      pendingSourceHashes.set(filePath, reason);
-    });
-    flush();
-  };
-
   const leaveModulesTo = ({ isModuleRead }: { isModuleRead: () => boolean }) => {
     modules.isModuleRead = isModuleRead;
   };
@@ -162,7 +152,6 @@ export const createWriter = ({ directory }: { directory: string }) => {
     close,
     switchTests,
     endTest,
-    countLoadedAsWhole,
     leaveModulesTo,
     instrumentsModules: () => modules.isModuleRead === undefined,
     reportFailure: output.reportFailure,
