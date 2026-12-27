@@ -47,7 +47,11 @@ export const matchedStatements = ({
 }: {
   before: Side;
   after: Side;
-}): { currentIndices: Array<number | undefined>; changed: Statement[] } => {
+}): {
+  currentIndices: Array<number | undefined>;
+  rewordedIndices: number[];
+  changed: Statement[];
+} => {
   const added = new Set(placed(after));
   const last = { position: -1 };
   const currents = [...added];
@@ -65,6 +69,11 @@ export const matchedStatements = ({
       current
         ? matchedFunctions({ before, after, recorded, current }).currentIndices
         : Array.from({ length: recorded.statement.functionCount }, () => undefined),
+    ),
+    rewordedIndices: pairs.flatMap(({ recorded: { statement, first }, current }) =>
+      current?.statement.textHash === statement.textHash
+        ? []
+        : Array.from({ length: statement.functionCount }, (_, offset) => first + offset),
     ),
     changed: [
       ...pairs.filter(({ current }) => !current).map(({ recorded }) => recorded.statement),

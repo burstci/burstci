@@ -51,4 +51,19 @@ describe("core statements outside functions on the latest Node", () => {
   test.each(WHOLE_FILE_EDITS)("a change to $title runs every test of the file", ({ from, to }) => {
     expect(changed({ from, to }).tests).toEqual(NAMES.map((name) => testOf({ name })));
   });
+
+  test("a type change runs every test of the file when a dependency reads types", () => {
+    latest.write({
+      files: {
+        "tools/package.json": '{ "name": "tools", "devDependencies": { "typia": "13.0.2" } }\n',
+      },
+    });
+    expect(
+      changed({ from: "return price * RATE", to: "return price * RATE // fee" }).tests,
+    ).toEqual([]);
+    expect(changed({ from: "price: Price }", to: "price: string }" }).tests).toEqual(
+      NAMES.map((name) => testOf({ name })),
+    );
+    latest.git({ args: ["clean", "-fdq", "tools"] });
+  });
 });

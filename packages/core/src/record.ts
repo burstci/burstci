@@ -20,7 +20,7 @@ export const UNRECORDED_SUBPROCESS = "unrecorded subprocess";
 
 export const TRANSFORM_TARGET_PREFIX = "transform:";
 
-const functionIndices = z.array(z.number().int().nonnegative());
+const functionIndices = z.array(z.number().int());
 
 export const callsSchema = z.record(z.string(), functionIndices);
 

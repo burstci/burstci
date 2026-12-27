@@ -1,13 +1,15 @@
 import { z } from "zod";
 import { textHash } from "../text-hash";
+import { targetNames } from "./bound-names";
+import { importStates } from "./import-states";
 import { childNodes, functionNodes, type ParsedFunctions } from "./parsed-functions";
 import { isPrimitive, isPure, type Scope } from "./purity";
-import { isTypeOnly, shapeHash } from "./shapes";
+import { holdsDecorator, isTypeOnly, shapeHash } from "./shapes";
 import type { SyntaxNode } from "./syntax";
-import { loadedNames } from "./used-names";
 
 export const statementSchema = z.object({
   hash: z.string(),
+  textHash: z.string(),
   pure: z.boolean(),
   names: z.array(z.string()),
   exports: z.array(z.string()),
@@ -50,7 +52,7 @@ const declarationOf = ({
     const declarators: SyntaxNode[] = Reflect.get(node, "declarations");
     const targets: SyntaxNode[] = declarators.map((declarator) => Reflect.get(declarator, "id"));
     return {
-      declared: targets.filter(({ type }) => type === "Identifier").map(nameOf),
+      declared: targets.flatMap((target) => targetNames({ target }).names),
       values: declarators.map((declarator) => Reflect.get(declarator, "init")),
       hoisted: false,
       constant: Reflect.get(node, "kind") === "const",
@@ -114,19 +116,18 @@ const isDescribedPure = ({
     exported.every(({ local }) => local === undefined || scope.declared.has(local))) &&
   values.every((value) => isPure({ node: value, scope }));
 
-const holdsDecorator = ({ node }: { node: SyntaxNode }): boolean =>
-  node.type === "Decorator" ||
-  childNodes({ node }).children.some((child) => holdsDecorator({ node: child }));
-
 export type DescribedStatement = Statement & Pick<Description, "node">;
 
 export const describedStatements = ({
   program,
+  source,
 }: {
   program: NonNullable<ParsedFunctions["program"]>;
+  source: string;
 }): { statements: DescribedStatement[]; keepsTypes: boolean } => {
-  const nodes = childNodes({ node: program }).children.filter((node) => !isTypeOnly(node));
-  const keepsTypes = nodes.some((node) => holdsDecorator({ node }));
+  const { children } = childNodes({ node: program });
+  const keepsTypes = children.some((node) => holdsDecorator({ node }));
+  const nodes = children.filter((node) => keepsTypes || !isTypeOnly(node));
   const descriptions = nodes.map(describe);
   const declared = new Set(descriptions.flatMap((description) => description.declared));
   const pure = new Set(
@@ -134,7 +135,7 @@ export const describedStatements = ({
   );
   const primitive = new Set<string>();
   const scope = { declared, pure, primitive };
-  const { names: loaded } = loadedNames({ nodes });
+  const { importedState } = importStates({ nodes });
   const statements = descriptions.map((description) => {
     const { node, exported } = description;
     const isStatementPure = isDescribedPure({ description, scope });
@@ -150,13 +151,9 @@ export const describedStatements = ({
     return {
       node,
       hash: textHash({
-        text: [
-          shapeHash({ value: node, keepsTypes }).hash,
-          ...(node.type === "ImportDeclaration"
-            ? description.declared.filter((name) => loaded.has(name))
-            : []),
-        ].join(" "),
+        text: [shapeHash({ value: node, keepsTypes }).hash, ...importedState({ node })].join(" "),
       }).hash,
+      textHash: textHash({ text: source.slice(node.start, node.end) }).hash,
       pure: isStatementPure,
       names: description.declared,
       exports: exported.map(({ name }) => name),

@@ -16,6 +16,8 @@ export const callProbeOf = ({ filePath, index }: { filePath: string; index: numb
 const loadProbeOf = ({ filePath, sourceHash }: { filePath: string; sourceHash: string }) =>
   probeOf({ name: LOAD_PROBE_NAME, args: [filePath, sourceHash] });
 
+export const shownIndexOf = ({ index }: { index: number }): number => -1 - index;
+
 const directiveSchema = z.object({ directive: z.string(), end: z.number() });
 
 const directivesEnd = ({ body }: { body: object }): { end?: number } => ({

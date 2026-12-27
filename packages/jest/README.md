@@ -45,7 +45,7 @@ In `all` mode, the wrapper adds a call probe to each function of your source fil
 
 Changes outside function bodies are compared statement by statement:
 
-- Comments, formatting, and types select no tests.
+- Comments, formatting, and types select no tests, except a test that read the source text of a function (`toString()`). In a repository with a dependency that turns types into code, such as `typia`, a type change falls back to the whole file.
 - A constant, class, or function that the file keeps to itself selects the test files that called a function using it.
 
 The whole file counts instead, so every test file that loaded it runs, when:

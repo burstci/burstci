@@ -1,12 +1,15 @@
 import { type FunctionMap, functionMapOf } from "./function-map";
 import { matchedStatements } from "./matched-statements";
 import { parsedFunctions } from "./parsed-functions";
-import { describedStatements } from "./statements";
-import { usedNames } from "./used-names";
+import { shownIndexOf } from "./probes";
+import { describedStatements, pragmasOf } from "./statements";
+import { jsxNamesOf, usedNames } from "./used-names";
 
 export type FunctionChange =
   | { kind: "functions"; indices: ReadonlySet<number> }
   | { kind: "outside" };
+
+const TYPE_READING_CALL = /\bdefineComponent\b/;
 
 type UsingStatement = {
   pure: boolean;
@@ -15,6 +18,14 @@ type UsingStatement = {
   used: ReadonlySet<string>;
 };
 
+const touches = ({
+  used,
+  names,
+}: {
+  used: ReadonlySet<string>;
+  names: ReadonlySet<string>;
+}): boolean => names.size > 0 && [...used].some((name) => name === "eval" || names.has(name));
+
 const reachedBy = ({
   names,
   statements,
@@ -22,7 +33,7 @@ const reachedBy = ({
   names: ReadonlySet<string>;
   statements: UsingStatement[];
 }): { names: ReadonlySet<string>; reached: UsingStatement[] } => {
-  const reached = statements.filter(({ used }) => [...used].some((name) => names.has(name)));
+  const reached = statements.filter(({ used }) => touches({ used, names }));
   const next = new Set([...names, ...reached.flatMap((statement) => statement.names)]);
   return next.size === names.size ? { names, reached } : reachedBy({ names: next, statements });
 };
@@ -34,38 +45,51 @@ export const changedFunctions = ({
   functionMap,
   filePath,
   currentText,
+  readsTypes,
 }: {
   functionMap: FunctionMap;
   filePath: string;
   currentText: string;
+  readsTypes: boolean;
 }): { change: FunctionChange } => {
   const parsed = parsedFunctions({ filePath, source: currentText, findsMeaninglessCode: true });
-  const current = functionMapOf({ parsed });
-  if (!parsed.program || current.pragmaHash !== functionMap.pragmaHash)
+  const current = functionMapOf({ parsed, source: currentText });
+  if (
+    !parsed.program ||
+    current.pragmaHash !== functionMap.pragmaHash ||
+    ((readsTypes || TYPE_READING_CALL.test(currentText)) &&
+      current.typesHash !== functionMap.typesHash)
+  )
     return { change: { kind: "outside" } };
-  const { statements } = describedStatements({ program: parsed.program });
-  const { currentIndices, changed } = matchedStatements({ before: functionMap, after: current });
+  const { statements } = describedStatements({ program: parsed.program, source: currentText });
+  const { jsxNames } = jsxNamesOf({
+    nodes: statements.map(({ node }) => node),
+    ...pragmasOf({ comments: parsed.comments }),
+  });
+  const { currentIndices, rewordedIndices, changed } = matchedStatements({
+    before: functionMap,
+    after: current,
+  });
   const { names, reached } = reachedBy({
     names: new Set(changed.flatMap((statement) => statement.names)),
     statements: statements.map(({ node, ...statement }) => ({
       ...statement,
-      used: usedNames({ node }).names,
+      used: usedNames({ node, jsxNames }).names,
     })),
   });
   if (![...changed, ...reached].every(staysInside)) return { change: { kind: "outside" } };
-  const usesChanged = parsed.functions.map(({ node }) =>
-    [...usedNames({ node: node.body }).names].some(
-      (name) => names.has(name) || (name === "eval" && names.size > 0),
-    ),
+  const isTouched = parsed.functions.map(({ node }) =>
+    touches({ used: usedNames({ node: node.body, jsxNames }).names, names }),
   );
   return {
     change: {
       kind: "functions",
-      indices: new Set(
-        currentIndices.flatMap((currentIndex, recordedIndex) =>
-          currentIndex === undefined || usesChanged[currentIndex] ? [recordedIndex] : [],
+      indices: new Set([
+        ...currentIndices.flatMap((currentIndex, recordedIndex) =>
+          currentIndex === undefined || isTouched[currentIndex] ? [recordedIndex] : [],
         ),
-      ),
+        ...rewordedIndices.map((index) => shownIndexOf({ index })),
+      ]),
     },
   };
 };

@@ -51,11 +51,25 @@ export const isTypeOnly = (node: SyntaxNode): boolean => {
   );
 };
 
-export const valueChildren = ({ node }: { node: SyntaxNode }): { children: SyntaxNode[] } => ({
+export const valueChildren = ({ node }: { node: object }): { children: SyntaxNode[] } => ({
   children: childNodes({
     node: Object.fromEntries(Object.entries(node).filter(([key]) => !TYPE_KEYS.has(key))),
   }).children.filter((child) => !isTypeOnly(child)),
 });
+
+export const typeNodes = ({ node }: { node: object }): { types: SyntaxNode[] } => {
+  const { children: values } = valueChildren({ node });
+  return {
+    types: [
+      ...childNodes({ node }).children.filter((child) => !values.includes(child)),
+      ...values.flatMap((child) => typeNodes({ node: child }).types),
+    ],
+  };
+};
+
+export const holdsDecorator = ({ node }: { node: SyntaxNode }): boolean =>
+  node.type === "Decorator" ||
+  childNodes({ node }).children.some((child) => holdsDecorator({ node: child }));
 
 const shapeOf = ({
   value,

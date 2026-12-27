@@ -1,4 +1,4 @@
-import { unwrapped } from "./shapes";
+import { holdsDecorator, isTypeOnly, unwrapped } from "./shapes";
 import { isFunctionNode, type SyntaxNode } from "./syntax";
 
 const PLAIN_OPERATORS = /^(?:[-+*/%|&^<>]|\*\*|<<|>>>?|[<>]=|[!=]==?)$/;
@@ -53,12 +53,12 @@ const hasPlainKey = ({ node, scope }: { node: SyntaxNode; scope: Scope }): boole
   isPrimitive({ node: field({ node, key: "key" }).child, scope });
 
 const isPureMember = ({ node, scope }: { node: SyntaxNode; scope: Scope }): boolean =>
-  fields({ node, key: "decorators" }).children.length === 0 &&
-  hasPlainKey({ node, scope }) &&
-  (node.type === "MethodDefinition" ||
-    (node.type === "PropertyDefinition" &&
-      (Reflect.get(node, "static") !== true ||
-        isPure({ node: field({ node, key: "value" }).child, scope }))));
+  isTypeOnly(node) ||
+  (["MethodDefinition", "PropertyDefinition"].includes(node.type) &&
+    hasPlainKey({ node, scope }) &&
+    (node.type === "MethodDefinition" ||
+      Reflect.get(node, "static") !== true ||
+      isPure({ node: field({ node, key: "value" }).child, scope })));
 
 const isPureClass = ({ node, scope }: { node: SyntaxNode; scope: Scope }): boolean => {
   const parent: SyntaxNode | null = Reflect.get(node, "superClass");
@@ -66,7 +66,7 @@ const isPureClass = ({ node, scope }: { node: SyntaxNode; scope: Scope }): boole
   const { child: body } = field({ node, key: "body" });
   return (
     (!parent || (ERROR_CLASSES.has(parentName) && !scope.declared.has(parentName))) &&
-    fields({ node, key: "decorators" }).children.length === 0 &&
+    !holdsDecorator({ node }) &&
     fields({ node: body, key: "body" }).children.every((member) =>
       isPureMember({ node: member, scope }),
     )
