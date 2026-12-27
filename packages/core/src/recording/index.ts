@@ -2,18 +2,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { collectCalls } from "../collect/calls";
 import { collectRecording } from "../collect/index";
 import { realPathOrSelf } from "../collect/normalize-dependency";
 import { coreEnvironment } from "../environment";
 import { type Failure, guarded } from "../failure";
-import { completeFunctionMaps } from "../functions/complete-function-maps";
 import { headCommitSha } from "../git";
 import { FORMAT_VERSION, type RecordData } from "../record";
 import { activeRecorder } from "../recorder/handle";
 import { withRecorder } from "../recorder/node-options";
 import { type Snapshot, takeSnapshot } from "../snapshot";
 import { loadLatestRecord, saveRecord } from "../store/index";
+import { functionRecords } from "./function-records";
 import { checkMisses, nextTotals, reportMissCheck } from "./miss-check";
 
 const recorderPath = fileURLToPath(new URL("../recorder/index.js", import.meta.url));
@@ -102,6 +101,7 @@ type RecordingResult = {
   failedTests: string[];
   durationsMs: Record<string, number>;
   extraGlobalFiles?: string[];
+  wholeFileTests?: string[];
 };
 
 export const saveRecording = ({
@@ -111,20 +111,17 @@ export const saveRecording = ({
   failedTests,
   durationsMs,
   extraGlobalFiles = [],
+  wholeFileTests = [],
   base: { snapshot, previous },
 }: RecordingResult & { base: RecordingBase }) => {
   const { recorder } = activeRecorder();
   if (recorder?.writer.directory === recordingDirectory) recorder.writer.close();
   const collected = collectRecording({ directory: recordingDirectory, root });
-  const { calls, functionMaps: recordedFunctionMaps } = collectCalls({
+  const { tests, calls, functionMaps } = functionRecords({
     directory: recordingDirectory,
-    root: realPathOrSelf({ filePath: root }).realPath,
-    tests: Object.keys(collected.tests),
-  });
-  const { functionMaps } = completeFunctionMaps({
     root,
     tests: collected.tests,
-    functionMaps: recordedFunctionMaps,
+    wholeFileTests,
   });
   reportRecordingFailures({ failures: collected.failures });
   const globalReadFiles = [
@@ -140,7 +137,7 @@ export const saveRecording = ({
     commitSha: headCommitSha({ cwd: root }).commitSha,
     createdAt: new Date().toISOString(),
     project,
-    tests: collected.tests,
+    tests,
     global: { ...collected.global, readFiles: globalReadFiles },
     generatedFiles: collected.generatedFiles,
     failedTests,

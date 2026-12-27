@@ -27,6 +27,7 @@ export const scale = 1
 const SOURCES = {
   "src/calculator.mjs": CALCULATOR,
   "src/label.mts": "export const label = (value: number): string => {\n  return '#' + value\n}\n",
+  "src/worker.mjs": "export const worker = 1\n",
   "src/legacy.cjs": "module.exports = { legacy: () => 1 }\nreturn\n",
 };
 
@@ -44,8 +45,20 @@ const TESTS = {
     "import assert from 'node:assert'\nimport fs from 'node:fs'\nassert.match(fs.readFileSync('src/calculator.mjs', 'utf8'), /export/)\n",
   "test/spawn.test.mjs":
     "import { spawnSync } from 'node:child_process'\nimport { multiply } from '../src/calculator.mjs'\nmultiply({ left: 1, right: 1 })\nspawnSync(process.execPath, ['--version'])\n",
+  "test/tools.test.mjs":
+    "import { execSync } from 'node:child_process'\nimport { multiply } from '../src/calculator.mjs'\nmultiply({ left: 1, right: 1 })\nexecSync('cat .gitignore | wc -l')\n",
+  "test/wildcard.test.mjs":
+    "import { execSync } from 'node:child_process'\nimport { multiply } from '../src/calculator.mjs'\nmultiply({ left: 1, right: 1 })\nexecSync('cat src/*.mjs')\n",
+  "test/worker.test.mjs":
+    "import { Worker } from 'node:worker_threads'\nimport { multiply } from '../src/calculator.mjs'\nmultiply({ left: 1, right: 1 })\nnew Worker(new URL('../src/worker.mjs', import.meta.url))\n",
 };
 
+const WHOLE_FILE_TESTS = [
+  "test/source.test.mjs",
+  "test/spawn.test.mjs",
+  "test/wildcard.test.mjs",
+  "test/worker.test.mjs",
+];
 const ALL_TESTS = Object.keys(TESTS).sort();
 const CALCULATOR_TESTS = ALL_TESTS.filter((test) => test !== "test/formats.test.mjs");
 
@@ -102,9 +115,7 @@ describe.each(CORE_VERSIONS)("core functions on the $name Node", ({ name, node }
   test("a change inside a function runs the tests that called it", () => {
     const { tests, output } = changed({ from: "left + right", to: "right + left" });
     expect(tests).toEqual(
-      hasLoadHooks
-        ? ["test/add.test.mjs", "test/source.test.mjs", "test/spawn.test.mjs"]
-        : CALCULATOR_TESTS,
+      hasLoadHooks ? ["test/add.test.mjs", ...WHOLE_FILE_TESTS] : CALCULATOR_TESTS,
     );
     if (hasLoadHooks) expect(output).toContain("function:src/calculator.mjs#0");
   });
@@ -125,9 +136,7 @@ describe.each(CORE_VERSIONS)("core functions on the $name Node", ({ name, node }
   test("a change inside a one-line arrow function runs the tests that called it", () => {
     const { tests } = changed({ from: "-value", to: "0 - value" });
     expect(tests).toEqual(
-      hasLoadHooks
-        ? ["test/add.test.mjs", "test/source.test.mjs", "test/spawn.test.mjs"]
-        : CALCULATOR_TESTS,
+      hasLoadHooks ? ["test/add.test.mjs", ...WHOLE_FILE_TESTS] : CALCULATOR_TESTS,
     );
   });
 
@@ -138,7 +147,7 @@ describe.each(CORE_VERSIONS)("core functions on the $name Node", ({ name, node }
     });
     expect(tests).toEqual(
       hasLoadHooks
-        ? ["test/multiply.test.mjs", "test/source.test.mjs", "test/spawn.test.mjs"]
+        ? ["test/multiply.test.mjs", ...WHOLE_FILE_TESTS, "test/tools.test.mjs"].sort()
         : CALCULATOR_TESTS,
     );
   });
@@ -146,9 +155,7 @@ describe.each(CORE_VERSIONS)("core functions on the $name Node", ({ name, node }
   test("a change after a directive runs the tests that called the function", () => {
     const { tests, output } = changed({ from: "  return value", to: "  return value * 1" });
     expect(tests).toEqual(
-      hasLoadHooks
-        ? ["test/multiply.test.mjs", "test/source.test.mjs", "test/spawn.test.mjs"]
-        : CALCULATOR_TESTS,
+      hasLoadHooks ? ["test/multiply.test.mjs", ...WHOLE_FILE_TESTS] : CALCULATOR_TESTS,
     );
     if (hasLoadHooks) expect(output).toContain("function:src/calculator.mjs#3");
   });

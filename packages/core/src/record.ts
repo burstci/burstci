@@ -62,7 +62,6 @@ export const DEPENDENCY_FIELDS = {
   command: "commands",
   package: "packages",
   load: "readFiles",
-  module: "readFiles",
 } as const;
 
 const DEPENDENCY_KINDS = [
@@ -93,4 +92,5 @@ export const recordingLineSchema = z.object({
   dependencies: z.array(dependencyEntrySchema),
   calls: callsSchema.optional(),
   functionMaps: z.record(z.string(), functionMapSchema).optional(),
+  sourceHashes: z.record(z.string(), z.string()).optional(),
 });

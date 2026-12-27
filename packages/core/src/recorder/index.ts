@@ -50,8 +50,8 @@ const install = ({ directory }: { directory: string }) => {
   Reflect.set(globalThis, CALL_PROBE_NAME, (filePath: string, index: number) => {
     writer.recordCall({ filePath, index });
   });
-  Reflect.set(globalThis, LOAD_PROBE_NAME, (filePath: string) => {
-    writer.record({ kind: "load", value: filePath });
+  Reflect.set(globalThis, LOAD_PROBE_NAME, (filePath: string, sourceHash: string) => {
+    writer.recordLoadedSource({ filePath, sourceHash });
   });
   hideCallProbes();
   flushOnExit({ finish });

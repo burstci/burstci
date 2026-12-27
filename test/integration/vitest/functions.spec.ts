@@ -48,14 +48,23 @@ test('text', () => {
   "test/shown.test.ts": `${VITEST}import { fail } from '../src/cart'
 test('shown', () => { expect(String(fail)).toContain('Error') })
 `,
-  "test/tool.test.ts": `${VITEST}import { tool } from '../src/tool'
-test('tool', () => { expect(tool()).toBe(1) })
+  "test/tool.test.ts": `${VITEST}import fs from 'node:fs'
+import { tool } from '../src/tool'
+test('tool', () => {
+  expect(tool()).toBe(1)
+  if (process.env.EDIT_WHILE_RUNNING)
+    fs.writeFileSync('src/tool.js', 'export const added = () => 2\\nexport const tool = () => 1\\n')
+})
 `,
 };
 
 const CONFIG = `import { defineConfig } from 'vitest/config'
+import * as vite from 'vite'
 import burstci from '@burstci/vitest'
-export default defineConfig({ plugins: [burstci({ mode: process.env.FIXTURE_MODE })] })
+export default defineConfig({
+  plugins: [burstci({ mode: process.env.FIXTURE_MODE })],
+  [vite.rolldownVersion ? 'oxc' : 'esbuild']: { target: 'es2019' },
+})
 `;
 
 const WHOLE_FILE = ["test/raw.test.ts", "test/spawn.test.ts"];
@@ -144,6 +153,51 @@ describe.each(VITEST_VERSIONS)("vitest $version functions", ({ version, node }) 
       args: ["--coverage.enabled"],
     });
     expect(output).toContain("running 7 of 8 test files");
+  });
+
+  test("a run of some tests in a file counts whole files", () => {
+    runVitest({ workspace, mode: "all", args: ["-t", "total"] });
+    const { tests } = selectWith({ from: "price - 1", to: "price - 1 * 1" });
+    expect(tests).toEqual(CART_TESTS);
+    runVitest({ workspace, mode: "all" });
+  });
+
+  test("a file edited while the tests run counts as a whole", () => {
+    runVitest({ workspace, mode: "all", environment: { EDIT_WHILE_RUNNING: "1" } });
+    workspace.write({
+      files: {
+        "src/tool.js": "export const added = () => 2\nexport const tool = () => 1 * 1\n",
+      },
+    });
+    const { tests } = runVitest({ workspace, mode: "select" });
+    workspace.git({ args: ["checkout", "-q", "--", "."] });
+    runVitest({ workspace, mode: "all" });
+    expect(tests).toEqual(["test/tool.test.ts"]);
+  });
+
+  test("a pool that cannot be recorded runs the code without probes", () => {
+    const { output } = runVitest({ workspace, mode: "all", args: ["--pool=vmThreads"] });
+    expect(output).toContain("8 passed");
+    runVitest({ workspace, mode: "all" });
+  });
+
+  test.skipIf(version === "3.1.0")("a project without the plugin counts whole files", () => {
+    workspace.write({
+      files: {
+        "vitest.plain.config.ts": "export default { test: { name: 'plain' } }\n",
+        "vitest.config.ts": CONFIG.replace(
+          "  [vite",
+          "  test: { projects: ['./vitest.plain.config.ts', { extends: true, test: { name: 'probed' } }] },\n  [vite",
+        ),
+      },
+    });
+    const { output } = runVitest({ workspace, mode: "all" });
+    workspace.write({ files: { "src/cart.ts": CART.replace("price - 1", "price - 1 * 1") } });
+    const { tests } = runVitest({ workspace, mode: "select" });
+    workspace.git({ args: ["checkout", "-q", "--", "."] });
+    runVitest({ workspace, mode: "all" });
+    expect(output).toContain("16 passed");
+    expect(tests).toEqual(CART_TESTS);
   });
 
   test("an error in a function points at its place in the source", () => {

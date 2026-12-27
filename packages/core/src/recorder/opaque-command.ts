@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { attempt, withCleanup } from "../failure";
+import { SUBSTITUTED } from "./shell-command";
 
 const NODE_PROGRAMS = new Set(["node", "npx", "npm", "pnpm", "pnpx", "yarn", "tsx", "ts-node"]);
 const ARGUMENT_ONLY_PROGRAMS = new Set([
@@ -78,8 +79,28 @@ const hasNodeShebang = ({ filePath }: { filePath?: string }): boolean => {
 const isArgumentOnly = ({ program }: { program: string }): boolean =>
   ARGUMENT_ONLY_PROGRAMS.has(path.basename(program));
 
-export const readsOnlyItsArguments = ({ programs }: { programs: ReadonlyArray<string> }): boolean =>
-  programs.length > 0 && programs.every((program) => isArgumentOnly({ program }));
+const UNNAMED_FILES = /[*?[\]{}$`~]|^-[^-]*[rR]|^--(?:dereference-)?(?:recursive|files)/;
+
+const isDirectory = ({ filePath }: { filePath: string }): boolean =>
+  fs.statSync(filePath, { throwIfNoEntry: false })?.isDirectory() === true;
+
+export const readsOnlyNamedFiles = ({
+  programs,
+  parts,
+  cwd,
+}: {
+  programs: ReadonlyArray<string>;
+  parts: ReadonlyArray<string>;
+  cwd: string;
+}): boolean =>
+  programs.length > 0 &&
+  programs.every((program) => isArgumentOnly({ program })) &&
+  !parts.some(
+    (part) =>
+      part.includes(SUBSTITUTED) ||
+      UNNAMED_FILES.test(part) ||
+      isDirectory({ filePath: path.resolve(cwd, part) }),
+  );
 
 const recordable = ({
   program,

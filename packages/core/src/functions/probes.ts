@@ -8,17 +8,22 @@ export const LOAD_PROBE_NAME = "__burstciLoad";
 export type Insertion = { offset: number; text: string };
 
 const probeOf = ({ name, args }: { name: string; args: Array<string | number> }) =>
-  `globalThis.Reflect.get(globalThis,"${name}")?.(${args.map((argument) => JSON.stringify(argument)).join(",")})`;
+  `(globalThis.Reflect.get(globalThis,"${name}")||globalThis.Boolean)(${args.map((argument) => JSON.stringify(argument)).join(",")})`;
 
 export const callProbeOf = ({ filePath, index }: { filePath: string; index: number }) =>
   probeOf({ name: CALL_PROBE_NAME, args: [filePath, index] });
 
+const programEndSchema = z
+  .array(z.looseObject({ end: z.number() }))
+  .nonempty()
+  .transform((statements) => statements.at(-1)?.end);
+
 const directiveSchema = z.object({ directive: z.string(), end: z.number() });
 
-const directivesEnd = ({ block }: { block: object }): { end?: number } => ({
+const directivesEnd = ({ body }: { body: object }): { end?: number } => ({
   end: z
     .array(z.looseObject({}))
-    .parse(Reflect.get(block, "body"))
+    .parse(Reflect.get(body, "body"))
     .flatMap((statement) => {
       const directive = directiveSchema.safeParse(statement);
       return directive.success ? [directive.data] : [];
@@ -43,24 +48,23 @@ export const callInsertionsOf = ({
     ];
   return [
     {
-      offset: directivesEnd({ block: node.body }).end ?? node.body.start + 1,
+      offset: directivesEnd({ body: node.body }).end ?? node.body.start + 1,
       text: `;${probe};`,
     },
   ];
 };
 
-const hashbangSchema = z.object({ hashbang: z.object({ end: z.number() }) });
-
 export const loadInsertionsOf = ({
   filePath,
+  sourceHash,
   program,
 }: {
   filePath: string;
+  sourceHash: string;
   program: object;
 }): Insertion[] => {
-  const probe = probeOf({ name: LOAD_PROBE_NAME, args: [filePath] });
-  const { end } = directivesEnd({ block: program });
-  if (end !== undefined) return [{ offset: end, text: `;${probe};` }];
-  const { data } = hashbangSchema.safeParse(program);
-  return [{ offset: data?.hashbang.end ?? 0, text: data ? `\n;${probe};` : `;${probe};` }];
+  const { data: offset } = programEndSchema.safeParse(Reflect.get(program, "body"));
+  return offset === undefined
+    ? []
+    : [{ offset, text: `;${probeOf({ name: LOAD_PROBE_NAME, args: [filePath, sourceHash] })};` }];
 };

@@ -62,10 +62,17 @@ export const createWriter = ({ directory }: { directory: string }) => {
   const pending = new Set<string>();
   const seenCalls = new Map<string, Set<number>>();
   const pendingCalls = new Map<string, Set<number>>();
+  const pendingSourceHashes = new Map<string, string>();
   const pendingFunctionMaps = new Map<string, FunctionMap>();
 
   const flush = () => {
-    if (state.closed || pending.size + pendingCalls.size + pendingFunctionMaps.size === 0) return;
+    if (
+      state.closed ||
+      [pending, pendingCalls, pendingFunctionMaps, pendingSourceHashes].every(
+        ({ size }) => size === 0,
+      )
+    )
+      return;
     const line = `${JSON.stringify({
       tests: state.tests,
       dependencies: [...pending],
@@ -73,10 +80,12 @@ export const createWriter = ({ directory }: { directory: string }) => {
         [...pendingCalls].map(([filePath, indices]) => [filePath, [...indices]]),
       ),
       functionMaps: Object.fromEntries(pendingFunctionMaps),
+      sourceHashes: Object.fromEntries(pendingSourceHashes),
     })}\n`;
     pending.clear();
     pendingCalls.clear();
     pendingFunctionMaps.clear();
+    pendingSourceHashes.clear();
     append({
       label: "writing the recording",
       filePath: outputFile,
@@ -125,6 +134,18 @@ export const createWriter = ({ directory }: { directory: string }) => {
     scheduleFlush();
   };
 
+  const recordLoadedSource = ({
+    filePath,
+    sourceHash,
+  }: {
+    filePath: string;
+    sourceHash: string;
+  }) => {
+    pendingSourceHashes.set(filePath, sourceHash);
+    record({ kind: "load", value: filePath });
+    scheduleFlush();
+  };
+
   const silently = <Result>({ run }: { run: () => Result }): Result => {
     state.silentDepth += 1;
     return withCleanup({
@@ -140,6 +161,7 @@ export const createWriter = ({ directory }: { directory: string }) => {
     if (sameTests({ left: next, right: state.tests })) return;
     beforeSwitch?.();
     flush();
+    seenCalls.clear();
     state.tests = next;
   };
 
@@ -153,6 +175,7 @@ export const createWriter = ({ directory }: { directory: string }) => {
     record,
     recordCall,
     recordFunctionMap,
+    recordLoadedSource,
     silently,
     flush,
     close,

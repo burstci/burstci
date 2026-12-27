@@ -39,7 +39,7 @@ const functionNodes = ({
   }),
 });
 
-const textHash = ({ text }: { text: string }) => ({
+export const textHash = ({ text }: { text: string }) => ({
   hash: createHash("sha1").update(text).digest("hex").slice(0, 16),
 });
 
@@ -110,8 +110,10 @@ export const instrumentSource = ({
   const nestedIn = ({ owner }: { owner?: FunctionNode }) =>
     (nestedBodies.get(owner) ?? []).map(bodyOf);
   const insertions = [
-    ...(program && withLoadProbe ? loadInsertionsOf({ filePath, program }) : []),
     ...functions.flatMap(({ node }, index) => callInsertionsOf({ filePath, node, index })),
+    ...(program && withLoadProbe
+      ? loadInsertionsOf({ filePath, sourceHash: textHash({ text: source }).hash, program })
+      : []),
   ];
   return {
     insertions,

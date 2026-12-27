@@ -19,6 +19,7 @@ import type { Vitest } from "vitest/node";
 import { z } from "zod";
 import { withFunctionProbes } from "./function-probes";
 import { inlineProjectsWithoutBurstci, PROJECT_PLUGIN_NAME } from "./inline-projects";
+import { ranSomeTestsOfFiles } from "./partial-run";
 import { separateProbedCache } from "./probed-cache";
 import { reporterOnCommandLine, reportersWithInit } from "./reporters";
 import { excludeSkippedTests, normalizeExclude, testConfig } from "./test-config";
@@ -65,6 +66,9 @@ const finish = () => {
         durationsMs: Object.fromEntries(
           modules.map((module) => [relative(module.filepath), Math.round(module.result.duration)]),
         ),
+        wholeFileTests: ranSomeTestsOfFiles({ vitest }).partial
+          ? modules.map((module) => relative(module.filepath))
+          : [],
         extraGlobalFiles: [...state.configDependencies],
       });
       process.stdout.write(
@@ -91,18 +95,18 @@ const reportReplacedReporter = () => {
 const setUp = async ({
   root,
   record,
-  coverageEnabled,
+  mayMeasureCoverage,
   modeOption,
 }: {
   root: string;
   record: boolean;
-  coverageEnabled: boolean;
+  mayMeasureCoverage: boolean;
   modeOption: ModeOption;
 }): Promise<{ plan: Plan }> => {
   const created = createPlan({
     cwd: root,
     projectRoot: root,
-    narrowing: coverageEnabled ? "loaded-files" : "called-functions",
+    narrowing: mayMeasureCoverage ? "loaded-files" : "called-functions",
     modeOption,
   }).plan;
   const plan = { ...created, shouldRecord: created.shouldRecord && record };
@@ -130,11 +134,17 @@ const configure = ({ vitest }: { vitest: Vitest }) => {
   vitest.onClose(finish);
 };
 
+const usesVmPool = ({ vitest }: { vitest: Vitest }): boolean =>
+  [vitest.config, ...vitest.projects.map(({ config }) => config)].some(({ pool }) =>
+    pool.startsWith("vm"),
+  );
+
 const addsProbes = (): { adds: boolean } => ({
   adds:
     state.plan?.shouldRecord === true &&
     state.vitest !== undefined &&
-    !state.vitest.config.coverage.enabled,
+    !state.vitest.config.coverage.enabled &&
+    !usesVmPool({ vitest: state.vitest }),
 });
 
 const optionsSchema = z
@@ -152,13 +162,13 @@ const burstci = (options: { record?: boolean; mode: Mode }): Plugin => ({
       ]);
     });
     normalizeExclude({ config });
-    const { root, userTest, coverageEnabled } = readUserConfig({ config });
+    const { root, userTest, mayMeasureCoverage } = readUserConfig({ config });
     const isRootConfig = state.setup === undefined;
     const { record, mode: modeOption } = optionsSchema.parse(options);
     state.setup ??= setUp({
       root,
       record,
-      coverageEnabled,
+      mayMeasureCoverage,
       modeOption,
     });
     const { plan } = await state.setup;
