@@ -22,7 +22,7 @@ describe.each(CORE_VERSIONS)("core records on the $name Node", ({ name, node }) 
   test("a project in a subdirectory records on its own", () => {
     runner({ mode: "all", project: WEB, environment: { GITHUB_STEP_SUMMARY: session.summary } });
     const { tests } = changed({
-      files: { "apps/web/web.mjs": "export const web = () => 1 // x\n" },
+      files: { "apps/web/web.mjs": "export const web = () => 1 + 0\n" },
       project: WEB,
     });
     expect(tests).toEqual(WEB_TEST);
@@ -91,7 +91,7 @@ describe.each(CORE_VERSIONS)("core records on the $name Node", ({ name, node }) 
     {
       title: "the setup of the main process runs everything",
       files: {},
-      appended: { "test/setup.mjs": "// x\n" },
+      appended: { "test/setup.mjs": "globalThis.changed = 1\n" },
       reason: "main-process:test/setup.mjs",
     },
   ])("$title", ({ files, appended, reason }) => {
@@ -118,7 +118,7 @@ describe.each(CORE_VERSIONS)("core records on the $name Node", ({ name, node }) 
 
   test("a CommonJS module is followed", () => {
     const { output } = changed({
-      files: { "packages/legacy/index.cjs": "module.exports = { legacy: () => 1 } // x\n" },
+      files: { "packages/legacy/index.cjs": "module.exports = { legacy: () => 1 + 0 }\n" },
     });
     expect(output).toContain("running 1 of");
   });
