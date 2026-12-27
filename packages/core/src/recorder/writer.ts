@@ -1,97 +1,57 @@
-import fs from "node:fs";
-import path from "node:path";
-import { threadId } from "node:worker_threads";
 import { coreEnvironment } from "../environment";
-import { attempt, type ReportFailure, reportToStandardError, withCleanup } from "../failure";
+import { withCleanup } from "../failure";
 import type { FunctionMap } from "../functions/function-map";
 import type { DependencyKind } from "../record";
+import { createCallLog } from "./call-log";
 import { type PathValue, recordingEntry } from "./entry-path";
+import { createOutput } from "./output";
 
 const scheduleImmediate = setImmediate;
 const FLUSH_THRESHOLD = 2000;
-export const FAILURE_FILE_EXTENSION = ".failures";
 
 const sameTests = ({ left, right }: { left: string[]; right: string[] }): boolean =>
   left.join("\n") === right.join("\n");
 
 export const createWriter = ({ directory }: { directory: string }) => {
-  const appendFileSync = fs.appendFileSync;
-  const outputFile = path.join(directory, `${process.pid}-${threadId}.jsonl`);
-  const failureFile = path.join(directory, `${process.pid}-${threadId}${FAILURE_FILE_EXTENSION}`);
-  const reportedLabels = new Set<string>();
-
+  const output = createOutput({ directory });
   const inheritedTests = coreEnvironment.read().values.BURSTCI_CURRENT_TESTS?.split("\n") ?? [];
   const state = {
     tests: [...inheritedTests],
     flushScheduled: false,
-    closed: false,
     silentDepth: 0,
   };
 
-  const append = ({
-    label,
-    filePath,
-    text,
-    report,
-  }: {
-    label: string;
-    filePath: string;
-    text: string;
-    report: ReportFailure;
-  }) => {
-    const result = attempt({ run: () => appendFileSync(filePath, text) });
-    if (result.kind === "succeeded") return;
-    if (result.code === "ENOENT") {
-      state.closed = true;
-      return;
-    }
-    report({ label, message: result.message });
-  };
-
-  const reportFailure: ReportFailure = (failure) => {
-    if (state.closed || reportedLabels.has(failure.label)) return;
-    reportedLabels.add(failure.label);
-    append({
-      label: "writing a recording failure",
-      filePath: failureFile,
-      text: `${JSON.stringify(failure)}\n`,
-      report: reportToStandardError,
-    });
-  };
   const seen = new Set<string>();
   const pending = new Set<string>();
-  const seenCalls = new Map<string, Set<number>>();
-  const pendingCalls = new Map<string, Set<number>>();
+  const callLog = createCallLog();
   const pendingSourceHashes = new Map<string, string>();
   const pendingFunctionMaps = new Map<string, FunctionMap>();
 
+  const modules: { isModuleRead?: () => boolean } = {};
+
   const flush = () => {
     if (
-      state.closed ||
-      [pending, pendingCalls, pendingFunctionMaps, pendingSourceHashes].every(
+      output.isClosed() ||
+      [pending, callLog.pending, pendingFunctionMaps, pendingSourceHashes].every(
         ({ size }) => size === 0,
       )
     )
       return;
-    const line = `${JSON.stringify({
-      tests: state.tests,
-      dependencies: [...pending],
-      calls: Object.fromEntries(
-        [...pendingCalls].map(([filePath, indices]) => [filePath, [...indices]]),
-      ),
-      functionMaps: Object.fromEntries(pendingFunctionMaps),
-      sourceHashes: Object.fromEntries(pendingSourceHashes),
-    })}\n`;
+    const { calls, ofEveryTest } = callLog.take();
+    const lines = [
+      ...(ofEveryTest ? [{ tests: [], dependencies: [], calls }] : []),
+      {
+        tests: state.tests,
+        dependencies: [...pending],
+        calls: ofEveryTest ? {} : calls,
+        functionMaps: Object.fromEntries(pendingFunctionMaps),
+        sourceHashes: Object.fromEntries(pendingSourceHashes),
+      },
+    ];
     pending.clear();
-    pendingCalls.clear();
     pendingFunctionMaps.clear();
     pendingSourceHashes.clear();
-    append({
-      label: "writing the recording",
-      filePath: outputFile,
-      text: line,
-      report: reportFailure,
-    });
+    output.write({ text: lines.map((line) => `${JSON.stringify(line)}\n`).join("") });
   };
 
   const scheduleFlush = () => {
@@ -104,8 +64,16 @@ export const createWriter = ({ directory }: { directory: string }) => {
   };
 
   const record = ({ kind, value }: { kind: DependencyKind; value: PathValue }) => {
-    const { entry } = recordingEntry({ kind, value });
-    if (state.closed || state.silentDepth > 0 || entry === undefined || seen.has(entry)) return;
+    if (output.isClosed() || state.silentDepth > 0) return;
+    const { entry: plainEntry } = recordingEntry({ kind, value });
+    const { entry: moduleEntry } =
+      kind === "read" && modules.isModuleRead
+        ? recordingEntry({ kind: "module", value })
+        : { entry: plainEntry };
+    if ([plainEntry, moduleEntry].every((entry) => entry === undefined || seen.has(entry))) return;
+    const isModule = plainEntry !== moduleEntry && modules.isModuleRead?.() === true;
+    const entry = isModule ? moduleEntry : plainEntry;
+    if (entry === undefined || seen.has(entry)) return;
     seen.add(entry);
     pending.add(entry);
     if (pending.size > FLUSH_THRESHOLD) flush();
@@ -113,11 +81,7 @@ export const createWriter = ({ directory }: { directory: string }) => {
   };
 
   const recordCall = ({ filePath, index }: { filePath: string; index: number }) => {
-    const seenIndices = seenCalls.get(filePath);
-    if (state.closed || seenIndices?.has(index)) return;
-    [seenCalls, pendingCalls].forEach((calls) => {
-      calls.set(filePath, (calls.get(filePath) ?? new Set()).add(index));
-    });
+    if (output.isClosed() || !callLog.add({ filePath, index }).added) return;
     scheduleFlush();
   };
 
@@ -154,18 +118,27 @@ export const createWriter = ({ directory }: { directory: string }) => {
     });
   };
 
+  const endTest = () => {
+    flush();
+    callLog.leaveTests();
+  };
+
   const switchTests = ({ tests, beforeSwitch }: { tests: string[]; beforeSwitch?: () => void }) => {
     const next = [...new Set([...inheritedTests, ...tests.filter((test) => test !== "")])];
-    if (sameTests({ left: next, right: state.tests })) return;
-    beforeSwitch?.();
-    flush();
-    seenCalls.clear();
+    const sameAsBefore = sameTests({ left: next, right: state.tests });
+    if (!sameAsBefore) beforeSwitch?.();
+    if (!sameAsBefore || callLog.isBetweenTests()) flush();
+    callLog.enterTests({ sameAsBefore });
     state.tests = next;
+  };
+
+  const leaveModulesTo = ({ isModuleRead }: { isModuleRead: () => boolean }) => {
+    modules.isModuleRead = isModuleRead;
   };
 
   const close = () => {
     flush();
-    state.closed = true;
+    output.close();
   };
 
   return {
@@ -178,7 +151,10 @@ export const createWriter = ({ directory }: { directory: string }) => {
     flush,
     close,
     switchTests,
-    reportFailure,
+    endTest,
+    leaveModulesTo,
+    instrumentsModules: () => modules.isModuleRead === undefined,
+    reportFailure: output.reportFailure,
     currentTests: () => state.tests,
   };
 };

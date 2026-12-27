@@ -13,6 +13,7 @@ import {
   playwrightStateSchema,
   SERVER_MARK,
 } from "./playwright-state";
+import { startProbes } from "./start-probes";
 import { savedState, saveState } from "./state-file";
 
 const fallbackState = ({ configDirectory }: { configDirectory: string }): PlaywrightState => ({
@@ -61,8 +62,10 @@ const prepareRecording = ({ state }: { state: PlaywrightState }) => {
   if (!state.shouldRecord || !state.recordingDirectory) return;
   const workerHook = path.join(__dirname, "worker-hook.js");
   const { values } = playwrightEnvironment.read();
+  const { variables } = startProbes({ directory: state.recordingDirectory, root: state.root });
   playwrightEnvironment.write({
     values: {
+      ...variables,
       NODE_OPTIONS: withRecorder({ nodeOptions: values.NODE_OPTIONS }).nodeOptions,
       BURSTCI_RECORDER_HOOK: workerHook,
       BURSTCI_RECORDING_DIRECTORY: state.recordingDirectory,

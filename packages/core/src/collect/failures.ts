@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { type Failure, failureSchema } from "../failure";
 import { parseJson } from "../parse-json";
-import { FAILURE_FILE_EXTENSION } from "../recorder/writer";
+import { FAILURE_FILE_EXTENSION } from "../recorder/output";
 
 export const readFailures = ({
   directory,

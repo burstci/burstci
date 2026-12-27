@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { attempt, withCleanup } from "../failure";
+import { callerStack } from "./caller-frame";
 import { SUBSTITUTED } from "./shell-command";
 
 const NODE_PROGRAMS = new Set(["node", "npx", "npm", "pnpm", "pnpx", "yarn", "tsx", "ts-node"]);
@@ -30,14 +31,10 @@ const NODE_SHEBANG = /^#!.*\bnode\b/;
 const SHEBANG_BYTES = 128;
 const BROWSER_LAUNCHER = /[\\/]playwright-core[\\/]/;
 const APPLICATION_LAUNCHER = /\bElectron\.launch\b|[\\/]server[\\/]electron[\\/]/;
-const STACK_DEPTH = 50;
 
-const launchedBrowser = (): boolean => {
-  const limit = Error.stackTraceLimit;
-  Error.stackTraceLimit = STACK_DEPTH;
-  const stack = String(new Error().stack);
-  Error.stackTraceLimit = limit;
-  return BROWSER_LAUNCHER.test(stack) && !APPLICATION_LAUNCHER.test(stack);
+export const launchedBrowser = (): boolean => {
+  const { caller, stack } = callerStack();
+  return BROWSER_LAUNCHER.test(caller) && !APPLICATION_LAUNCHER.test(stack);
 };
 
 const programFile = ({
@@ -126,6 +123,5 @@ export const isOpaqueCommand = ({
   cwd: string;
   searchPath: string;
 }): { opaque: boolean } => ({
-  opaque:
-    programs.some((program) => !recordable({ program, cwd, searchPath })) && !launchedBrowser(),
+  opaque: programs.some((program) => !recordable({ program, cwd, searchPath })),
 });

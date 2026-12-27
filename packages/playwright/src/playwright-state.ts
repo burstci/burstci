@@ -12,6 +12,8 @@ export const playwrightEnvironment = defineEnvironment({
     BURSTCI_REPOSITORY_ROOT: optionalText,
     BURSTCI_RECORDER_HOOK: optionalText,
     NODE_OPTIONS: z.string().default(""),
+    PW_TEST_SOURCE_TRANSFORM: optionalText,
+    PW_TEST_SOURCE_TRANSFORM_SCOPE: optionalText,
     CI: optionalText,
   },
 });

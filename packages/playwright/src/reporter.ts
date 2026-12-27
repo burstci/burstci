@@ -9,6 +9,7 @@ import type {
   TestResult,
 } from "@playwright/test/reporter";
 import { type FinishedTest, finishPlaywrightRecording } from "./finish-playwright-recording";
+import { ranPartOfFiles } from "./partial-run";
 import { requiredSavedState } from "./state-file";
 
 const finishedTestOf = ({ test }: { test: TestCase }): { finished: FinishedTest } => ({
@@ -21,7 +22,12 @@ const finishedTestOf = ({ test }: { test: TestCase }): { finished: FinishedTest 
 
 const createReporter = () => {
   const { state } = requiredSavedState();
-  const collected: { tests: TestCase[]; dependents: Map<string, string[]>; errors: string[] } = {
+  const collected: {
+    config?: FullConfig;
+    tests: TestCase[];
+    dependents: Map<string, string[]>;
+    errors: string[];
+  } = {
     tests: [],
     dependents: new Map(),
     errors: [],
@@ -29,6 +35,7 @@ const createReporter = () => {
   const durationsMs = new Map<string, number>();
   return {
     onBegin: (config: FullConfig, suite: Suite) => {
+      collected.config = config;
       collected.tests = suite.allTests();
       const { projects } = config;
       const dependencies = new Set(projects.flatMap((project) => project.dependencies));
@@ -60,6 +67,11 @@ const createReporter = () => {
               tests: collected.tests.map((test) => finishedTestOf({ test }).finished),
               dependents: collected.dependents,
               durationsMs: Object.fromEntries(durationsMs),
+              ranPartOfFiles: ranPartOfFiles({
+                config: collected.config,
+                result,
+                tests: collected.tests,
+              }),
             }),
           fallback: undefined,
         });

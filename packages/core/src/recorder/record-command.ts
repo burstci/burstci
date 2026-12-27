@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { UNRECORDED_SUBPROCESS } from "../record";
 import { type PathValue, toPathString } from "./entry-path";
-import { isOpaqueCommand, readsOnlyNamedFiles } from "./opaque-command";
+import { isOpaqueCommand, launchedBrowser, readsOnlyNamedFiles } from "./opaque-command";
 import { programOf, shellCommands } from "./shell-command";
 import type { Writer } from "./writer";
 
@@ -60,7 +60,8 @@ export const recordCommand = ({
       }),
     }),
   });
-  if (!namesItsFiles)
+  const isUnfollowed = !namesItsFiles && !launchedBrowser();
+  if (isUnfollowed)
     writer.record({
       kind: "command",
       value: parts.slice(0, COMMAND_WORDS).join(" ").slice(0, COMMAND_LENGTH),
@@ -79,5 +80,5 @@ export const recordCommand = ({
   const { opaque } = writer.silently({
     run: () => isOpaqueCommand({ programs, cwd, searchPath: environment.PATH ?? "" }),
   });
-  if (opaque) writer.record({ kind: "command", value: UNRECORDED_SUBPROCESS });
+  if (isUnfollowed && opaque) writer.record({ kind: "command", value: UNRECORDED_SUBPROCESS });
 };

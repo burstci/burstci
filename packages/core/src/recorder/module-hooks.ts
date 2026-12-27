@@ -30,9 +30,11 @@ const instrumentedLoad = ({
   loaded: LoadResult;
   writer: Writer;
 }): { loaded: LoadResult } => {
+  const instruments = writer.instrumentsModules();
   const filePath = url.startsWith("file:") ? fileURLToPath(url) : "";
   const source = loaded.source;
   if (
+    !instruments ||
     filePath === "" ||
     filePath.includes("/node_modules/") ||
     !SCRIPT_PATTERN.test(filePath) ||
@@ -40,7 +42,8 @@ const instrumentedLoad = ({
     source === undefined ||
     source === null
   ) {
-    if (url.startsWith("file:")) writer.record({ kind: "read", value: url });
+    if (url.startsWith("file:"))
+      writer.record({ kind: instruments ? "read" : "module", value: url });
     return { loaded };
   }
   const text = typeof source === "string" ? source : new TextDecoder().decode(source);
@@ -75,7 +78,7 @@ const patchCommonJsResolve = ({ writer }: { writer: Writer }) => {
     "_resolveFilename",
     function (this: object, ...args: Parameters<ResolveFilename>) {
       const resolved = Reflect.apply(resolveFilename, this, args);
-      writer.record({ kind: "read", value: resolved });
+      writer.record({ kind: "module", value: resolved });
       return resolved;
     },
   );
