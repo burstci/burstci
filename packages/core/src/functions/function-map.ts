@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import { parseSync } from "oxc-parser/src-js/index.js";
 import { z } from "zod";
 import { attempt } from "../failure";
-import { callInsertionsOf, type Insertion, loadInsertionsOf } from "./probes";
+import { textHash } from "../text-hash";
+import { callInsertionsOf } from "./probes";
 import { type FunctionNode, isFunctionNode, isSyntaxNode, type SyntaxNode } from "./syntax";
 
 export const functionMapSchema = z.object({
@@ -37,10 +37,6 @@ const functionNodes = ({
       ...functionNodes({ node: child, owner: childOwner }).functions,
     ];
   }),
-});
-
-export const textHash = ({ text }: { text: string }) => ({
-  hash: createHash("sha1").update(text).digest("hex").slice(0, 16),
 });
 
 type BodyRange = { start: number; end: number };
@@ -91,32 +87,32 @@ const bodyOf = ({ node }: { node: FunctionNode }): BodyRange => ({
   end: node.body.end,
 });
 
-export const instrumentSource = ({
-  filePath,
-  source,
-  withLoadProbe = false,
-}: {
-  filePath: string;
-  source: string;
-  withLoadProbe?: boolean;
-}): { code: string; functionMap: FunctionMap; insertions: Insertion[] } => {
+export const parsedFunctions = ({ filePath, source }: { filePath: string; source: string }) => {
   const parsed = attempt({ run: () => parseSync(filePath, source) });
   const program =
     parsed.kind === "succeeded" && parsed.value.errors.length === 0
       ? parsed.value.program
       : undefined;
   const functions = program ? functionNodes({ node: program }).functions : [];
+  return {
+    program,
+    functions,
+    insertions: functions.flatMap(({ node }, index) => callInsertionsOf({ filePath, node, index })),
+  };
+};
+
+export const instrumentSource = ({
+  filePath,
+  source,
+}: {
+  filePath: string;
+  source: string;
+}): { code: string; functionMap: FunctionMap } => {
+  const { functions, insertions } = parsedFunctions({ filePath, source });
   const nestedBodies = Map.groupBy(functions, ({ owner }) => owner);
   const nestedIn = ({ owner }: { owner?: FunctionNode }) =>
     (nestedBodies.get(owner) ?? []).map(bodyOf);
-  const insertions = [
-    ...functions.flatMap(({ node }, index) => callInsertionsOf({ filePath, node, index })),
-    ...(program && withLoadProbe
-      ? loadInsertionsOf({ filePath, sourceHash: textHash({ text: source }).hash, program })
-      : []),
-  ];
   return {
-    insertions,
     code: replaced({
       source,
       range: { start: 0, end: source.length },

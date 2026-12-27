@@ -19,7 +19,7 @@ import type { Vitest } from "vitest/node";
 import { z } from "zod";
 import { withFunctionProbes } from "./function-probes";
 import { inlineProjectsWithoutBurstci, PROJECT_PLUGIN_NAME } from "./inline-projects";
-import { ranSomeTestsOfFiles } from "./partial-run";
+import { ranPartOfFiles } from "./partial-run";
 import { separateProbedCache } from "./probed-cache";
 import { reporterOnCommandLine, reportersWithInit } from "./reporters";
 import { excludeSkippedTests, normalizeExclude, testConfig } from "./test-config";
@@ -66,9 +66,7 @@ const finish = () => {
         durationsMs: Object.fromEntries(
           modules.map((module) => [relative(module.filepath), Math.round(module.result.duration)]),
         ),
-        wholeFileTests: ranSomeTestsOfFiles({ vitest }).partial
-          ? modules.map((module) => relative(module.filepath))
-          : [],
+        ranPartOfFiles: ranPartOfFiles({ vitest }),
         extraGlobalFiles: [...state.configDependencies],
       });
       process.stdout.write(

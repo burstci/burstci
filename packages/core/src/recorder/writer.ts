@@ -115,11 +115,9 @@ export const createWriter = ({ directory }: { directory: string }) => {
   const recordCall = ({ filePath, index }: { filePath: string; index: number }) => {
     const seenIndices = seenCalls.get(filePath);
     if (state.closed || seenIndices?.has(index)) return;
-    if (seenIndices) seenIndices.add(index);
-    else seenCalls.set(filePath, new Set([index]));
-    const indices = pendingCalls.get(filePath);
-    if (indices) indices.add(index);
-    else pendingCalls.set(filePath, new Set([index]));
+    [seenCalls, pendingCalls].forEach((calls) => {
+      calls.set(filePath, (calls.get(filePath) ?? new Set()).add(index));
+    });
     scheduleFlush();
   };
 

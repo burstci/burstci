@@ -10,13 +10,12 @@ const partialRunSchema = z.looseObject({
   }),
 });
 
-export const ranSomeTestsOfFiles = ({ vitest }: { vitest: object }): { partial: boolean } => {
+export const ranPartOfFiles = ({ vitest }: { vitest: object }): boolean => {
   const { isCancelling = false, config } = partialRunSchema.parse(vitest);
-  return {
-    partial:
-      isCancelling ||
-      config.testNamePattern !== undefined ||
-      (config.tagsFilter ?? []).length > 0 ||
-      process.argv.some((argument) => LINE_FILTER.test(argument)),
-  };
+  return (
+    isCancelling ||
+    config.testNamePattern !== undefined ||
+    (config.tagsFilter ?? []).length > 0 ||
+    process.argv.some((argument) => LINE_FILTER.test(argument))
+  );
 };

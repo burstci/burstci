@@ -101,7 +101,7 @@ type RecordingResult = {
   failedTests: string[];
   durationsMs: Record<string, number>;
   extraGlobalFiles?: string[];
-  wholeFileTests?: string[];
+  ranPartOfFiles?: boolean;
 };
 
 export const saveRecording = ({
@@ -111,7 +111,7 @@ export const saveRecording = ({
   failedTests,
   durationsMs,
   extraGlobalFiles = [],
-  wholeFileTests = [],
+  ranPartOfFiles = false,
   base: { snapshot, previous },
 }: RecordingResult & { base: RecordingBase }) => {
   const { recorder } = activeRecorder();
@@ -121,7 +121,7 @@ export const saveRecording = ({
     directory: recordingDirectory,
     root,
     tests: collected.tests,
-    wholeFileTests,
+    ranPartOfFiles,
   });
   reportRecordingFailures({ failures: collected.failures });
   const globalReadFiles = [
