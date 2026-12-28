@@ -2,7 +2,7 @@ import childProcess from "node:child_process";
 import { z } from "zod";
 import { pathValueSchema, toPathString } from "./entry-path";
 import { withRecorder } from "./node-options";
-import { type Launch, recordCommand } from "./record-command";
+import { type CommandWriter, type Launch, recordCommand } from "./record-command";
 import { type ArgumentList, type MethodName, wrapMethod } from "./wrap-function";
 import type { Writer } from "./writer";
 
@@ -10,7 +10,7 @@ const commandArgumentsSchema = z.array(z.string());
 
 const POSITION_AFTER_ARGUMENTS = 2;
 const POSITION_AFTER_COMMAND = 1;
-export const COMMAND_METHODS = [
+const COMMAND_METHODS = [
   "spawn",
   "spawnSync",
   "execFile",
@@ -46,15 +46,14 @@ export const childEnvironment = ({
   writer,
   directory,
 }: {
-  environment?: NodeJS.ProcessEnv;
-  writer: Writer;
+  environment: NodeJS.ProcessEnv;
+  writer: Pick<Writer, "currentTests">;
   directory: string;
 }): { environment: NodeJS.ProcessEnv } => {
-  const base = environment ?? process.env;
   return {
     environment: {
-      ...base,
-      NODE_OPTIONS: withRecorder({ nodeOptions: base.NODE_OPTIONS ?? "" }).nodeOptions,
+      ...environment,
+      NODE_OPTIONS: withRecorder({ nodeOptions: environment.NODE_OPTIONS ?? "" }).nodeOptions,
       BURSTCI_RECORDING_DIRECTORY: directory,
       BURSTCI_CURRENT_TESTS: writer.currentTests().join("\n"),
     },
@@ -81,9 +80,10 @@ const optionsIndexOf = ({
   args: ReadonlyArray<CommandArgument>;
 }): { index: number } => {
   const declared = OPTIONS_POSITION[name];
-  const argumentsOmitted =
-    declared === POSITION_AFTER_ARGUMENTS && !Array.isArray(args[POSITION_AFTER_COMMAND]);
-  return { index: argumentsOmitted ? POSITION_AFTER_COMMAND : declared };
+  const second = args[POSITION_AFTER_COMMAND];
+  const isEmpty = second === undefined || second === null;
+  const argumentsGiven = Array.isArray(second) || (isEmpty && args.length > declared);
+  return { index: argumentsGiven ? declared : POSITION_AFTER_COMMAND };
 };
 
 const withOptions = ({
@@ -104,22 +104,26 @@ const withOptions = ({
 export const installChildProcessHooks = ({
   writer,
   directory,
+  isRecording = () => true,
 }: {
-  writer: Writer;
+  writer: CommandWriter & Pick<Writer, "currentTests"> & Partial<Pick<Writer, "reportFailure">>;
   directory: string;
+  isRecording?: () => boolean;
 }) => {
   COMMAND_METHODS.forEach((name) => {
     const argumentsOf = ({ args }: { args: ReadonlyArray<CommandArgument> }) => {
       const { index } = optionsIndexOf({ name, args });
       const existing = args[index];
-      return { index, options: isOptions(existing) ? existing : undefined };
+      const options = isOptions(existing) ? existing : undefined;
+      return { index, options, environment: options?.env ?? process.env };
     };
     wrapMethod({
       report: writer.reportFailure,
       owner: childProcess,
       name,
       before: ({ args }) => {
-        const { index, options } = argumentsOf({ args });
+        if (!isRecording()) return;
+        const { index, options, environment } = argumentsOf({ args });
         const [command, maybeArguments] = args;
         const commandArguments =
           index === POSITION_AFTER_ARGUMENTS
@@ -131,17 +135,14 @@ export const installChildProcessHooks = ({
           file: pathValueSchema.safeParse(command).data,
           args: commandArguments,
           cwd: toPathString({ value: options?.cwd }).text ?? process.cwd(),
-          environment: options?.env,
+          environment,
         });
       },
       replaceArguments: ({ args }) => {
-        const { index, options } = argumentsOf({ args });
-        const { environment } = childEnvironment({
-          environment: options?.env,
-          writer,
-          directory,
-        });
-        return withOptions({ args, index, options: { ...options, env: environment } });
+        if (!isRecording()) return { args };
+        const { index, options, environment } = argumentsOf({ args });
+        const child = childEnvironment({ environment, writer, directory });
+        return withOptions({ args, index, options: { ...options, env: child.environment } });
       },
     });
   });

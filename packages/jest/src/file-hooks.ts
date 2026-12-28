@@ -1,7 +1,18 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import vm from "node:vm";
-import { followFileReads, type PathValue, recordingEntry, wrapMethod } from "@burstci/core";
+import {
+  createSilence,
+  followFileReads,
+  installChildProcessHooks,
+  type PathValue,
+  recordingEntry,
+  UNRECORDED_SUBPROCESS,
+  wrapMethod,
+} from "@burstci/core";
 import { z } from "zod";
-import { followStartedPrograms } from "./started-programs";
+import { currentTests } from "./current-tests";
+import { jestRecordingEnvironment } from "./shared-state";
+import { followWorkerThreads } from "./worker-threads";
 
 type DependencyKind = "read" | "exists" | "list" | "module" | "command";
 type ActiveRecorder = { record: (input: { entry?: string }) => void };
@@ -12,13 +23,20 @@ const installation: {
   toEntry?: (input: { kind: DependencyKind; value: PathValue }) => { entry?: string };
 } = { installed: false };
 
+const { silently, isSilent } = createSilence();
+
 const recordAll = ({ kind, value }: { kind: DependencyKind; value: PathValue }) => {
-  if (activeRecorders.size === 0 || !installation.toEntry) return;
+  if (activeRecorders.size === 0 || isSilent() || !installation.toEntry) return;
   const { entry } = installation.toEntry({ kind, value });
   activeRecorders.forEach((recorder) => {
     recorder.record({ entry });
   });
 };
+
+const transforms = new AsyncLocalStorage<true>();
+
+export const duringTransform = <Result>({ run }: { run: () => Result }): Result =>
+  transforms.run(true, run);
 
 const filenameSourceSchema = z.union([
   z.string(),
@@ -54,8 +72,21 @@ const install = () => {
         value: filenameOf({ options: filenameSourceSchema.safeParse(args[2]).data }).filename,
       }),
   });
-  followStartedPrograms({ onStart: ({ name }) => recordAll({ kind: "command", value: name }) });
-  followFileReads({ isRecording: () => activeRecorders.size > 0, record: recordAll });
+  const isRecording = () => activeRecorders.size > 0;
+  followWorkerThreads({ onStart: () => recordAll({ kind: "command", value: "worker" }) });
+  installChildProcessHooks({
+    isRecording,
+    directory: jestRecordingEnvironment.read().values.BURSTCI_RECORDING_DIRECTORY,
+    writer: {
+      record: ({ kind, value }) => {
+        if (value === UNRECORDED_SUBPROCESS && transforms.getStore() !== undefined) return;
+        recordAll({ kind, value });
+      },
+      silently,
+      currentTests,
+    },
+  });
+  followFileReads({ isRecording, record: recordAll });
 };
 
 export const activate = ({ recorder }: { recorder: ActiveRecorder }) => {

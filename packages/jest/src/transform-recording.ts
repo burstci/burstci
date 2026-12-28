@@ -4,19 +4,15 @@ import {
   withCleanup,
   withCleanupAsync,
 } from "@burstci/core";
-import { activate, deactivate } from "./file-hooks";
+import { currentTests } from "./current-tests";
+import { activate, deactivate, duringTransform } from "./file-hooks";
 import { writeRecording } from "./recording-file";
 import { createTestRecording } from "./test-recording";
 
 const activeTargets = new Set<string>();
 
-const isText = (value?: string): value is string => value !== undefined;
-
 const writeCurrentTests = () => {
-  const tests = [coreEnvironment.read().values.BURSTCI_CURRENT_TESTS]
-    .filter(isText)
-    .flatMap((text) => text.split("\n"))
-    .filter((test) => !test.startsWith(TRANSFORM_TARGET_PREFIX));
+  const tests = currentTests().filter((test) => !test.startsWith(TRANSFORM_TARGET_PREFIX));
   const current = [...tests, ...activeTargets];
   coreEnvironment.write({
     values: { BURSTCI_CURRENT_TESTS: current.length > 0 ? current.join("\n") : undefined },
@@ -45,7 +41,11 @@ export const recordingTransform = <Result>({
 }: {
   filename: string;
   run: () => Result;
-}): Result => withCleanup({ run, cleanup: startRecording({ filename }).finish });
+}): Result =>
+  withCleanup({
+    run: () => duringTransform({ run }),
+    cleanup: startRecording({ filename }).finish,
+  });
 
 export const recordingTransformAsync = <Result>({
   filename,
@@ -53,4 +53,8 @@ export const recordingTransformAsync = <Result>({
 }: {
   filename: string;
   run: () => Promise<Result>;
-}): Promise<Result> => withCleanupAsync({ run, cleanup: startRecording({ filename }).finish });
+}): Promise<Result> =>
+  withCleanupAsync({
+    run: () => duringTransform({ run }),
+    cleanup: startRecording({ filename }).finish,
+  });
