@@ -48,6 +48,12 @@ const VALUE_FLAGS = new Set([
   "--parallel-delay",
 ]);
 
+const PART_OF_FILE_FLAGS = /^(?:-t.*|(?:--test-name-pattern|--only)(?:=.*)?)$/s;
+
+export const runsPartOfFiles = ({ argv }: { argv: string[] }): { partOfFiles: boolean } => ({
+  partOfFiles: argv.some((argument) => PART_OF_FILE_FLAGS.test(argument)),
+});
+
 const FILTERING_FLAGS = ["-t", "--test-name-pattern", "--shard", "--only", "--changed"];
 
 export const runsSomeTests = ({ argv }: { argv: string[] }): { partial: boolean } => {

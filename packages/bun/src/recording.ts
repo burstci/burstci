@@ -30,12 +30,14 @@ export const createBunRecording = ({
   directory,
   runDirectory,
   separately,
+  ranPartOfFiles,
   instrumentSource,
 }: {
   plan: Plan;
   directory: string;
   runDirectory: string;
   separately: boolean;
+  ranPartOfFiles: boolean;
   instrumentSource: (input: { file: string; source: string }) => {
     code: string;
     functionMap: FunctionMap;
@@ -141,6 +143,7 @@ export const createBunRecording = ({
       recordingDirectory: copied,
       failedTests,
       durationsMs: {},
+      ranPartOfFiles,
       base: sharedRecordingBase({ root: plan.root, project: plan.project, runDirectory }).base,
     });
     if (!separately) {

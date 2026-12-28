@@ -10,7 +10,13 @@ import {
   reportPlan,
 } from "@burstci/core";
 import { z } from "zod";
-import { commandLine, runIdentity, runsFilesSeparately, runsSomeTests } from "./command-line";
+import {
+  commandLine,
+  runIdentity,
+  runsFilesSeparately,
+  runsPartOfFiles,
+  runsSomeTests,
+} from "./command-line";
 import { coverageRequested, createCoverageScope } from "./coverage-scope";
 import { createFunctionCoverage } from "./function-coverage";
 import { createInstrumentCache } from "./instrument-cache";
@@ -93,6 +99,7 @@ const burstci = async (options: { mode: Mode }) => {
         directory: path.join(runDirectory, "recording"),
         runDirectory,
         separately,
+        ranPartOfFiles: runsPartOfFiles({ argv }).partOfFiles,
         instrumentSource: instrumentCache.instrument,
       })
     : undefined;
