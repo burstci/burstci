@@ -1,6 +1,6 @@
 {
   "name": "@burstci/jest",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "description": "Jest integration: wrap jest.config in one line to run only the tests related to your changes",
   "repository": {
