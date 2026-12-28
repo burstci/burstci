@@ -22,6 +22,8 @@ const METHODS: MethodKinds<typeof fs> = [
   ["stat", "exists"],
   ["readdirSync", "list"],
   ["readdir", "list"],
+  ["opendirSync", "list"],
+  ["opendir", "list"],
 ];
 const PROMISE_METHODS: MethodKinds<typeof fs.promises> = [
   ["readFile", "read"],
@@ -31,6 +33,7 @@ const PROMISE_METHODS: MethodKinds<typeof fs.promises> = [
   ["stat", "exists"],
   ["access", "exists"],
   ["readdir", "list"],
+  ["opendir", "list"],
 ];
 
 const OPENED_BY_READ_FILE = /readFileSync \(node:fs:/;

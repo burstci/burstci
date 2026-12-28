@@ -1,6 +1,6 @@
 export { collectRecording } from "./collect/index";
 export { constructible } from "./constructible";
-export { coreEnvironment, defineEnvironment } from "./environment";
+export { coreEnvironment, defineEnvironment, gitAtStartEnvironment } from "./environment";
 export {
   type Attempt,
   attempt,
@@ -43,6 +43,7 @@ export { createCallRecorderOfEveryTest } from "./recorder/calls-of-every-test";
 export { installChildProcessHooks } from "./recorder/child-process-hooks";
 export { type PathValue, pathValueSchema, recordingEntry } from "./recorder/entry-path";
 export { followFileReads } from "./recorder/follow-file-reads";
+export { gitEnvironment } from "./recorder/git-environment";
 export { withRecorder } from "./recorder/node-options";
 export { createSilence } from "./recorder/silence";
 export { type MethodName, wrapMethod } from "./recorder/wrap-function";

@@ -3,10 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { attempt } from "../failure";
+import { readdirSync, statSync } from "./original-fs";
 
 export type FileRead = { kind: "read" | "list"; value: string };
 
-const { readdirSync, statSync } = fs;
 const { O_RDWR, O_WRONLY } = fs.constants;
 const OPEN_METHODS = new Set(["openSync", "open"]);
 const FOLDER_COPY_METHODS = new Set(["cpSync", "cp"]);
@@ -23,18 +23,17 @@ const readsWithin = ({ directory }: { directory: string }): FileRead[] => {
   if (listed.kind === "failed") return [{ kind: "read", value: directory }];
   return [
     { kind: "list", value: directory },
-    ...listed.value
-      .filter(({ name }) => name !== ".git")
-      .flatMap((entry): FileRead[] => {
-        const value = path.join(directory, entry.name);
-        if (entry.isFile()) return [{ kind: "read", value }];
-        return entry.isDirectory() && entry.name !== "node_modules"
-          ? readsWithin({ directory: value })
-          : [
-              { kind: "read", value },
-              { kind: "read", value: directory },
-            ];
-      }),
+    ...listed.value.flatMap((entry): FileRead[] => {
+      const value = path.join(directory, entry.name);
+      if (entry.name === ".git") return [{ kind: "list", value }];
+      if (entry.isFile()) return [{ kind: "read", value }];
+      return entry.isDirectory() && entry.name !== "node_modules"
+        ? readsWithin({ directory: value })
+        : [
+            { kind: "read", value },
+            { kind: "read", value: directory },
+          ];
+    }),
   ];
 };
 

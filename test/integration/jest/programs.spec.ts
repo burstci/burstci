@@ -15,6 +15,16 @@ const starting = ({ call }: { call: string }) =>
   `const { execFileSync, execSync } = require('child_process')
 test('starts a program', () => expect(String(${call}).trim()).toBe('tea'))
 `;
+const GIT_IN_ITS_OWN_REPOSITORY = `const { execFileSync } = require('child_process')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+test('runs git', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'burstci-git-'))
+  execFileSync('git', ['init', '-q'], { cwd })
+  execFileSync(process.execPath, [path.resolve('shop/status.js')], { cwd })
+})
+`;
 const TRANSFORM = `exports.process = (source) => {
   require('child_process').execFileSync('sh', ['-c', 'true'])
   return { code: source.replace('TRANSFORMED', '1') }
@@ -64,7 +74,9 @@ describe.each(JEST_VERSIONS)("jest $version tests that start programs", ({ versi
         "shop/tea.txt": "tea\n",
         "shop/print.js":
           "process.stdout.write(require('fs').readFileSync(require('path').join(__dirname, 'tea.txt'), 'utf8'))\n",
+        "shop/status.js": "require('child_process').execFileSync('git', ['status'])\n",
         "shop/print.sh": "cat shop/tea.txt\n",
+        "test/git.test.js": GIT_IN_ITS_OWN_REPOSITORY,
         "test/during.test.js": DURING_TRANSFORM,
         "test/folder.test.js": starting({
           call: "execFileSync('cat', null, { cwd: 'shop', input: 'tea' })",
@@ -86,10 +98,10 @@ describe.each(JEST_VERSIONS)("jest $version tests that start programs", ({ versi
     workspace.succeed({ command: "npm", args: ["install", "--save-dev", `jest@${version}`] });
     installBurstci({ workspace, packages: ["core", "jest"] });
     workspace.commit();
-    expect(run({ mode: "all" })).toHaveLength(8);
+    expect(run({ mode: "all" })).toHaveLength(9);
   });
 
-  test("a test that starts a shell script always runs", () => {
+  test("only tests that start a shell script always run", () => {
     expect(run({ mode: "select" })).toEqual(["test/during.test.js", "test/shell.test.js"]);
   });
 

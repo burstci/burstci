@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import { COPIED_FILE, COPIED_FILES, copyTests, writeTest } from "../../helpers/copies";
+import { COPIED_FILE, COPIED_FILES, copyTests, NEW_FILE, otherTests } from "../../helpers/copies";
 import { createWorkspace, installBurstci } from "../../helpers/workspace";
 import { SUMMARY_LINE } from "./helpers/summary";
 
@@ -32,7 +32,7 @@ describe("bun tests that open and copy files", () => {
         "notes.js": "notes\n",
         ...COPIED_FILES,
         ...copyTests(STYLE),
-        ...writeTest(STYLE),
+        ...otherTests(STYLE),
       },
     });
     installBurstci({ workspace, packages: ["core", "bun"] });
@@ -42,12 +42,18 @@ describe("bun tests that open and copy files", () => {
 
   test("a change to the file runs each of them", () => {
     workspace.write({ files: { [COPIED_FILE]: "mug\n" } });
-    expect(run({ mode: "select" })).toBe("4 pass 1 skip 0 fail");
+    expect(run({ mode: "select" })).toBe("4 pass 2 skip 0 fail");
   });
 
   test("a change to another file runs none of them", () => {
     workspace.git({ args: ["checkout", "-q", "--", "."] });
     workspace.write({ files: { "notes.js": "changed\n" } });
-    expect(run({ mode: "select" })).toBe("0 pass 5 skip 0 fail");
+    expect(run({ mode: "select" })).toBe("0 pass 6 skip 0 fail");
+  });
+
+  test("a new file runs the tests that listed its folder", () => {
+    workspace.git({ args: ["checkout", "-q", "--", "."] });
+    workspace.write({ files: { [NEW_FILE]: "pot\n" } });
+    expect(run({ mode: "select" })).toBe("3 pass 3 skip 0 fail");
   });
 });

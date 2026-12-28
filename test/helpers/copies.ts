@@ -12,6 +12,7 @@ const WRITES = `const target = path.join('dist', 'report.txt')
   await new Promise((resolve) => fs.createWriteStream(target).end('report', resolve))`;
 
 export const COPIED_FILE = "shop/shelf/cup.txt";
+export const NEW_FILE = "shop/shelf/pot.txt";
 export const COPIED_FILES = { "shop/tea.txt": "tea\n", [COPIED_FILE]: "cup\n" };
 
 export const copyTests = ({ extension, header }: { extension: string; header: string }) =>
@@ -27,10 +28,13 @@ test('${name}', async () => {
     ]),
   );
 
-export const writeTest = ({ extension, header }: { extension: string; header: string }) => ({
+export const otherTests = ({ extension, header }: { extension: string; header: string }) => ({
   [`test/written.test.${extension}`]: `${header}
 test('written', async () => {
   ${WRITES}
 })
+`,
+  [`test/walked.test.${extension}`]: `${header}
+test('walked', () => fs.opendirSync('shop/shelf').closeSync())
 `,
 });

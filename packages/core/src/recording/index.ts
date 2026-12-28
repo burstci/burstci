@@ -8,6 +8,7 @@ import { coreEnvironment } from "../environment";
 import { type Failure, guarded } from "../failure";
 import { headCommitSha } from "../git";
 import { FORMAT_VERSION, type RecordData } from "../record";
+import { gitEnvironment } from "../recorder/git-environment";
 import { activeRecorder } from "../recorder/handle";
 import { withRecorder } from "../recorder/node-options";
 import { type Snapshot, takeSnapshot } from "../snapshot";
@@ -17,14 +18,12 @@ import { checkMisses, nextTotals, reportMissCheck } from "./miss-check";
 
 const recorderPath = fileURLToPath(new URL("../recorder/index.js", import.meta.url));
 
-export const recordingEnvironment = (): {
-  recordingDirectory: string;
-  environment: { BURSTCI_RECORDING_DIRECTORY: string; NODE_OPTIONS: string };
-} => {
+export const recordingEnvironment = ({ root }: { root: string }) => {
   const recordingDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "burstci-recording-"));
   return {
     recordingDirectory,
     environment: {
+      ...gitEnvironment({ root }).environment,
       BURSTCI_RECORDING_DIRECTORY: recordingDirectory,
       NODE_OPTIONS: withRecorder({ nodeOptions: coreEnvironment.read().values.NODE_OPTIONS })
         .nodeOptions,

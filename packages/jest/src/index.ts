@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createPlan,
+  gitAtStartEnvironment,
   type Mode,
   modeOptionSchema,
   recordingEnvironment,
@@ -65,7 +66,7 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
     });
     reportPlan({ plan, testTool: "jest" });
     const recording = plan.shouldRecord
-      ? { ...recordingEnvironment(), ...loadedJestRuntime() }
+      ? { ...recordingEnvironment({ root: plan.root }), ...loadedJestRuntime() }
       : undefined;
     const projectSettings = ({ project }: { project: JestConfig }) => {
       const rootDir = path.resolve(directory, project.rootDir ?? userConfig.rootDir ?? ".");
@@ -123,6 +124,9 @@ const burstci = (config: ConfigInput, options: { mode: Mode }) => {
     if (recording) {
       jestEnvironment.write({
         values: { BURSTCI_RECORDING_DIRECTORY: recording.recordingDirectory },
+      });
+      gitAtStartEnvironment.write({
+        values: { BURSTCI_GIT_AT_START: recording.environment.BURSTCI_GIT_AT_START },
       });
       followOutsideLoads();
     }

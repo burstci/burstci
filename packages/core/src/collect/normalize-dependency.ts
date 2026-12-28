@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { guarded } from "../failure";
-import type { DependencyEntry, DependencyKind } from "../record";
+import { type DependencyEntry, type DependencyKind, UNRECORDED_SUBPROCESS } from "../record";
 
 const PACKAGE_PATTERN = /\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?((?:@[^/]+\/)?[^/]+)\//;
 const PNPM_PACKAGE_PATTERN = /\/node_modules\/\.pnpm\/((?:@[^+/]+\+)?[^/]+?)@([^/_]+)/;
@@ -67,6 +67,8 @@ export const normalizeDependency = ({
   if (realPath === root) return kept({ dependency: { kind: keptKind, value: "." } });
   if (!realPath.startsWith(`${root}/`)) return DROPPED;
   const relativePath = realPath.slice(root.length + 1);
+  if (keptKind === "list" && relativePath === ".git")
+    return kept({ dependency: { kind: "command", value: UNRECORDED_SUBPROCESS } });
   return relativePath.startsWith(".git/")
     ? DROPPED
     : kept({ dependency: { kind: keptKind, value: relativePath } });

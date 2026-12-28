@@ -24,6 +24,10 @@ export const defineEnvironment = <Shape extends z.ZodRawShape>({ shape }: { shap
 
 export const modeSchema = z.enum(["select", "all"]);
 
+export const gitAtStartEnvironment = defineEnvironment({
+  shape: { BURSTCI_GIT_AT_START: z.string().default("") },
+});
+
 export const coreEnvironment = defineEnvironment({
   shape: {
     BURSTCI_RECORDING_DIRECTORY: optionalText,

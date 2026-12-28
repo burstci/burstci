@@ -1,6 +1,7 @@
 import childProcess from "node:child_process";
 import { z } from "zod";
 import { pathValueSchema, toPathString } from "./entry-path";
+import { gitAtStart } from "./git-command";
 import { withRecorder } from "./node-options";
 import { type CommandWriter, type Launch, recordCommand } from "./record-command";
 import { type ArgumentList, type MethodName, wrapMethod } from "./wrap-function";
@@ -36,6 +37,7 @@ const OPTIONS_POSITION: Record<CommandMethod, number> = {
   exec: POSITION_AFTER_COMMAND,
   execSync: POSITION_AFTER_COMMAND,
 };
+const ORDINARY_SHELL = /^(?:(?:\/usr)?\/bin\/)?(?:ba|da|z)?sh$/;
 const SHELL_METHODS = new Set<CommandMethod>(["exec", "execSync"]);
 
 const isOptions = (value: CommandArgument): value is CommandOptions =>
@@ -55,6 +57,7 @@ export const childEnvironment = ({
       ...environment,
       NODE_OPTIONS: withRecorder({ nodeOptions: environment.NODE_OPTIONS ?? "" }).nodeOptions,
       BURSTCI_RECORDING_DIRECTORY: directory,
+      BURSTCI_GIT_AT_START: gitAtStart().text,
       BURSTCI_CURRENT_TESTS: writer.currentTests().join("\n"),
     },
   };
@@ -71,6 +74,12 @@ const launchOf = ({
   const shell = SHELL_METHODS.has(name) || Boolean(options && "shell" in options && options.shell);
   return { launch: shell ? "shell" : "file" };
 };
+
+const hasOrdinaryShell = ({ options }: { options?: CommandOptions }): boolean =>
+  !options ||
+  !("shell" in options) ||
+  typeof options.shell !== "string" ||
+  ORDINARY_SHELL.test(options.shell);
 
 const optionsIndexOf = ({
   name,
@@ -136,6 +145,7 @@ export const installChildProcessHooks = ({
           args: commandArguments,
           cwd: toPathString({ value: options?.cwd }).text ?? process.cwd(),
           environment,
+          hasOrdinaryShell: hasOrdinaryShell({ options }),
         });
       },
       replaceArguments: ({ args }) => {

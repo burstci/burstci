@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { attempt, withCleanup } from "../failure";
 import { callerStack } from "./caller-frame";
+import { closeSync, existsSync, openSync, readSync, statSync } from "./original-fs";
 import { SUBSTITUTED } from "./shell-command";
 
 const NODE_PROGRAMS = new Set(["node", "npx", "npm", "pnpm", "pnpx", "yarn", "tsx", "ts-node"]);
@@ -37,7 +38,7 @@ export const launchedBrowser = (): boolean => {
   return BROWSER_LAUNCHER.test(caller) && !APPLICATION_LAUNCHER.test(stack);
 };
 
-const programFile = ({
+export const programFile = ({
   program,
   cwd,
   searchPath,
@@ -51,19 +52,19 @@ const programFile = ({
     filePath: searchPath
       .split(path.delimiter)
       .map((directory) => path.resolve(cwd, directory, program))
-      .find((filePath) => fs.existsSync(filePath)),
+      .find((filePath) => existsSync(filePath)),
   };
 };
 
 const readHead = ({ filePath }: { filePath: string }): string => {
-  const descriptor = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+  const descriptor = openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
   return withCleanup({
     run: () => {
       const head = Buffer.alloc(SHEBANG_BYTES);
-      const length = fs.readSync(descriptor, head, 0, SHEBANG_BYTES, 0);
+      const length = readSync(descriptor, head, 0, SHEBANG_BYTES, 0);
       return head.toString("utf8", 0, length);
     },
-    cleanup: () => fs.closeSync(descriptor),
+    cleanup: () => closeSync(descriptor),
   });
 };
 
@@ -79,7 +80,7 @@ const isArgumentOnly = ({ program }: { program: string }): boolean =>
 const UNNAMED_FILES = /[*?[\]{}$`~]|^-[^-]*[rR]|^--(?:dereference-)?(?:recursive|files)/;
 
 const isDirectory = ({ filePath }: { filePath: string }): boolean => {
-  const found = attempt({ run: () => fs.statSync(filePath, { throwIfNoEntry: false }) });
+  const found = attempt({ run: () => statSync(filePath, { throwIfNoEntry: false }) });
   return found.kind === "succeeded" && found.value?.isDirectory() === true;
 };
 
