@@ -69,7 +69,7 @@ const runAllReason = ({
 const functionChangesOf = ({
   record,
   changedFiles,
-  snapshot: { tree: currentTree, readsTypes },
+  snapshot: { tree: currentTree, readsComments, readsTypes },
   root,
 }: {
   record: RecordData;
@@ -88,6 +88,7 @@ const functionChangesOf = ({
             functionMap,
             filePath,
             currentText: fs.readFileSync(path.join(root, filePath), "utf8"),
+            readsComments,
             readsTypes,
           }).change,
         fallback: { kind: "outside" },
