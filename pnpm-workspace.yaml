@@ -2,6 +2,7 @@ packages:
   - packages/*
 
 saveExact: true
+autoInstallPeers: false
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 trustPolicy: no-downgrade
