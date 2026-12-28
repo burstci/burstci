@@ -1,6 +1,6 @@
 {
   "name": "@burstci/playwright",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT",
   "description": "Playwright integration: wrap playwright.config with burstci(...) to run only the tests related to your changes",
   "repository": {

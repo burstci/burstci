@@ -1,5 +1,13 @@
 # @burstci/bun
 
+## 0.2.1
+
+### Patch Changes
+
+- 0fbfbba: `bun test --coverage` works again before bun 1.4, where it failed while recording and could hang while selecting: every test runs there, and runs without `--coverage` are still narrowed.
+- 68fb459: A record made by `bun test -t` or `--only` no longer skips a test file whose other tests call a changed function.
+- @burstci/core@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes
