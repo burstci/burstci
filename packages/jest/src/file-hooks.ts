@@ -1,12 +1,5 @@
-import fs from "node:fs";
 import vm from "node:vm";
-import {
-  type MethodName,
-  type PathValue,
-  pathValueSchema,
-  recordingEntry,
-  wrapMethod,
-} from "@burstci/core";
+import { followFileReads, type PathValue, recordingEntry, wrapMethod } from "@burstci/core";
 import { z } from "zod";
 import { followStartedPrograms } from "./started-programs";
 
@@ -62,35 +55,7 @@ const install = () => {
       }),
   });
   followStartedPrograms({ onStart: ({ name }) => recordAll({ kind: "command", value: name }) });
-  const methods: Array<[MethodName<typeof fs>, DependencyKind]> = [
-    ["readFileSync", "read"],
-    ["readFile", "read"],
-    ["existsSync", "exists"],
-    ["statSync", "exists"],
-    ["stat", "exists"],
-    ["readdirSync", "list"],
-    ["readdir", "list"],
-  ];
-  const promiseMethods: Array<[MethodName<typeof fs.promises>, DependencyKind]> = [
-    ["readFile", "read"],
-    ["stat", "exists"],
-    ["access", "exists"],
-    ["readdir", "list"],
-  ];
-  methods.forEach(([name, kind]) => {
-    wrapMethod({
-      owner: fs,
-      name,
-      before: ({ args }) => recordAll({ kind, value: pathValueSchema.safeParse(args[0]).data }),
-    });
-  });
-  promiseMethods.forEach(([name, kind]) => {
-    wrapMethod({
-      owner: fs.promises,
-      name,
-      before: ({ args }) => recordAll({ kind, value: pathValueSchema.safeParse(args[0]).data }),
-    });
-  });
+  followFileReads({ isRecording: () => activeRecorders.size > 0, record: recordAll });
 };
 
 export const activate = ({ recorder }: { recorder: ActiveRecorder }) => {
