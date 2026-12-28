@@ -1,3 +1,4 @@
+import { afterAll, beforeEach } from "bun:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -27,6 +28,8 @@ const SKIPPED_TEST_STUB = `import { test } from "bun:test";\ntest.skip("burstci:
 const bunEnvironment = defineEnvironment({
   shape: { BURSTCI_BUN_REPORTED: z.literal("1").optional() },
 });
+
+const BUN_NARROWING_COVERAGE = ">=1.4.0";
 
 const optionsSchema = z.object({ mode: modeOptionSchema }).prefault({});
 
@@ -65,11 +68,17 @@ const burstci = async (options: { mode: Mode }) => {
     functionsThreshold,
     ignoredPatterns,
   } = coverageRequested({ cwd, argv });
+  const coverageRunsAll =
+    modeOption.mode === "select" &&
+    coverageEnabled &&
+    !Bun.semver.satisfies(Bun.version, BUN_NARROWING_COVERAGE);
   const { plan, isFirstFile, runDirectory } = planForRun({
     cwd,
     identity: runIdentity({ argv }).identity,
     narrowing: coverageEnabled ? "called-files" : "called-functions",
-    modeOption,
+    modeOption: coverageRunsAll
+      ? { mode: "all", problem: "selecting tests with --coverage needs bun 1.4 or later" }
+      : modeOption,
   });
   const { partial } = runsSomeTests({ argv });
   const instrumentCache = createInstrumentCache({ runDirectory });
@@ -148,11 +157,9 @@ const burstci = async (options: { mode: Mode }) => {
   }
 
   if (recording) {
-    const { afterAll, beforeEach } = await import("bun:test");
     beforeEach(recording.startRunning);
     afterAll(recording.finish);
   } else if (functionsThreshold !== undefined && !partial && !plan.runAll) {
-    const { afterAll } = await import("bun:test");
     afterAll(functionCoverage.finish);
   }
 };
